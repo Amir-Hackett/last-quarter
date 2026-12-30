@@ -4,7 +4,7 @@
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
 import { CONE, coneRange, conePolygon } from './guard-cones.js';
 import { CASH, drawCrewFromAbove, drawGuardFromAbove, drawLootFromAbove } from './people-topdown.js';
-import { drawArrestPhoto } from './cover-art.js';
+import { drawArrestPhoto } from './plate-mask.js';
 import { drawGreedTitle, duffel } from './cover-greed.js';
 import { DRILL, FIELD, GUARDS, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, cameraFor } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
@@ -161,13 +161,6 @@ function outlinedText(ctx, text, x, y, size, fill, opts = {}) {
 
 function money(n) {
   return Math.round(n).toLocaleString('en-US');
-}
-
-function guardMood(run, i) {
-  if (run.player.seenBy === i) return 'angry';
-  if (run.stage === 'FULL RESPONSE' || run.stage === 'ALARM') return 'angry';
-  if (run.stage === 'QUIET') return 'calm';
-  return 'alert';
 }
 
 export function createRenderer(canvas) {
@@ -503,7 +496,7 @@ export function createRenderer(canvas) {
     // The panel: torch burst, HALF and the guard in black ink, the notes in the air, the
     // lettering, the hook along the bottom. Then the one key prompt.
     drawGreedTitle(ctx, VIEW.width, VIEW.height, t);
-    keyButton(1072, 640, 'PRESS SPACE', t);
+    keyButton(215, 556, 'PRESS SPACE', t);
   }
 
   /** The one bright key prompt, used on the title and on game over. */

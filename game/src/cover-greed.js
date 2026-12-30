@@ -2,7 +2,7 @@
 // guard's torch has just caught the pile from behind, and the loading-bay shutter is coming down
 // over the exit. Too greedy, too slow, about to be caught. One figure, one action, one beam, in
 // the game's own palette: blue-black ink, amber light, bone white for the mask, red used once.
-import { drawPlateMask } from './cover-art.js';
+import { drawPlateMask } from './plate-mask.js';
 
 const INK = '#0a1020';
 const NIGHT = '#131c30';
@@ -162,48 +162,77 @@ function drawExit(ctx, t) {
  */
 function drawGuard(ctx, t) {
   const shout = Math.sin(t * 8) * 2;
-  const lamp = ctx.createRadialGradient(1190, 240, 10, 1190, 240, 280);
+  const lamp = ctx.createRadialGradient(1110, 300, 10, 1110, 300, 300);
   lamp.addColorStop(0, 'rgba(150,170,215,0.5)');
   lamp.addColorStop(1, 'rgba(150,170,215,0)');
   ctx.fillStyle = lamp;
-  ctx.fillRect(900, 0, 380, 560);
+  ctx.fillRect(820, 0, 460, 720);
   const fromTorch = [-0.92, 0.38];
-  const COAT = [[1052, 720], [1056, 560], [1060, 430], [1074, 330], [1110, 292], [1172, 280], [1236, 286], [1280, 300], [1280, 720]];
+  // The guard is drawn in its own frame and set back at 0.7 round the torch, so the beam still
+  // starts at TORCH and the whole figure fits, head to knees: an adult a step behind HALF.
+  ctx.save();
+  ctx.translate(TORCH.x, TORCH.y);
+  ctx.scale(0.7, 0.7);
+  ctx.translate(-TORCH.x, -TORCH.y);
+  const cloth = (col) => () => { ctx.fillStyle = col; ctx.fillRect(0, 0, 1600, 1000); };
+  // Mid-stride toward HALF: the weight coming down on the front leg, the back leg pushing off.
+  const BACK_LEG = [[1170, 590], [1240, 596], [1300, 720], [1322, 800], [1330, 900], [1252, 900], [1250, 816], [1206, 720]];
+  const FRONT_LEG = [[1086, 580], [1156, 600], [1110, 700], [1066, 800], [1050, 900], [968, 900], [990, 800], [1030, 690]];
+  litShape(ctx, (c, dx, dy) => smoothPath(c, BACK_LEG, dx, dy), fromTorch, { paint: cloth('#222a42'), rim: '#ffd27a', inkDepth: 40, rimWidth: 8 });
+  litShape(ctx, (c, dx, dy) => smoothPath(c, FRONT_LEG, dx, dy), fromTorch, {
+    paint: cloth('#2a3350'), rim: '#ffd27a', inkDepth: 40, rimWidth: 12,
+    detail: () => fold(ctx, [1040, 760], [1060, 790], [1090, 800], 3),
+  });
+  // The coat: hips and shoulders turned toward HALF, swinging open, its tail flung out behind.
+  const COAT = [[1066, 318], [1120, 300], [1166, 296], [1224, 292], [1270, 304], [1294, 372], [1302, 460], [1334, 580], [1376, 700], [1320, 712], [1250, 660], [1186, 604], [1124, 644], [1062, 700], [1036, 676], [1054, 560], [1068, 450], [1056, 380]];
   litShape(ctx, (c, dx, dy) => smoothPath(c, COAT, dx, dy), fromTorch, {
     paint: () => {
       ctx.fillStyle = '#2e3a5e';
-      ctx.fillRect(0, 0, 1280, 720);
-      // Belt, the button line, the badge.
-      ctx.fillStyle = '#141a2c';
-      ctx.fillRect(1040, 520, 260, 20);
+      ctx.fillRect(0, 0, 1600, 1000);
+      // Open down the front: the dark tunic, its belt, and the badge on the chest.
+      ctx.fillStyle = '#161c30';
+      poly(ctx, [[1150, 306], [1196, 304], [1206, 470], [1196, 600], [1150, 640], [1128, 600], [1134, 470]]);
+      ctx.fill();
+      ctx.fillStyle = '#0c1020';
+      ctx.fillRect(1120, 500, 100, 18);
       ctx.fillStyle = '#c9b27a';
-      for (const y of [360, 420, 480, 570, 630]) {
-        ctx.beginPath();
-        ctx.arc(1120 + (y - 360) * 0.02, y, 5, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.fillRect(1160, 500, 16, 18);
       ctx.fillStyle = '#ffd45e';
-      poly(ctx, [[1170, 350], [1186, 344], [1196, 360], [1186, 380], [1170, 376]]);
+      poly(ctx, [[1100, 360], [1116, 352], [1128, 368], [1116, 390], [1100, 384]]);
       ctx.fill();
       // Collar, and a red mark on each shoulder.
       ctx.fillStyle = '#20294a';
-      poly(ctx, [[1112, 292], [1150, 330], [1172, 284], [1196, 330], [1236, 288]]);
+      poly(ctx, [[1110, 298], [1150, 340], [1172, 292], [1200, 340], [1240, 294]]);
       ctx.fill();
       ctx.fillStyle = RED;
-      ctx.fillRect(1086, 300, 38, 9);
-      ctx.fillRect(1224, 296, 40, 9);
+      ctx.fillRect(1074, 312, 38, 9);
+      ctx.fillRect(1232, 300, 40, 9);
     },
     rim: '#ffd27a',
     inkDepth: 90,
-    rimWidth: 10,
+    rimWidth: 12,
     detail: () => {
-      fold(ctx, [1090, 420], [1110, 470], [1100, 520], 3);
-      fold(ctx, [1220, 560], [1230, 620], [1222, 700], 3);
+      // The lapel edge, and folds where the coat swings and drags.
+      fold(ctx, [1140, 310], [1128, 470], [1120, 640], 3);
+      fold(ctx, [1260, 470], [1290, 580], [1330, 690], 3);
+      fold(ctx, [1230, 520], [1250, 600], [1280, 660], 3);
+      fold(ctx, [1080, 470], [1072, 560], [1060, 650], 3);
     },
   });
-  // The arm thrust out, the gloved fist round the torch.
-  const ARM = [[1112, 300], [1060, 314], [1000, 324], [968, 326], [966, 352], [1004, 356], [1064, 350], [1116, 346]];
-  litShape(ctx, (c, dx, dy) => smoothPath(c, ARM, dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#2e3a5e'; ctx.fillRect(0, 0, 1280, 720); }, rim: '#ffd27a', inkDepth: 30, rimWidth: 8 });
+  // The other hand reaching out low to grab, fingers spread.
+  const REACH = [[1150, 400], [1170, 436], [1096, 482], [1046, 494], [1034, 468], [1080, 446], [1128, 404]];
+  litShape(ctx, (c, dx, dy) => smoothPath(c, REACH, dx, dy), fromTorch, { paint: cloth('#27324f'), rim: '#ffd27a', inkDepth: 24, rimWidth: 8 });
+  ctx.save();
+  ctx.translate(1030, 484);
+  ctx.scale(0.62, 0.62);
+  drawReachingHand(ctx, 0, 0, fromTorch);
+  ctx.restore();
+  // The torch arm: elbow bent and dropped, the forearm driving the torch forward and up.
+  const ARM = [[1084, 304], [1104, 352], [1058, 414], [1022, 408], [986, 362], [968, 354], [972, 328], [1002, 334], [1036, 368], [1056, 342], [1062, 312]];
+  litShape(ctx, (c, dx, dy) => smoothPath(c, ARM, dx, dy), fromTorch, {
+    paint: cloth('#2e3a5e'), rim: '#ffd27a', inkDepth: 30, rimWidth: 10,
+    detail: () => fold(ctx, [1030, 392], [1046, 384], [1060, 392], 3),
+  });
   ctx.fillStyle = '#1a1e28';
   ctx.beginPath();
   ctx.roundRect(950, 322, 40, 38, 10);
@@ -273,10 +302,22 @@ function drawGuard(ctx, t) {
   ctx.fillStyle = 'rgba(60,24,12,0.7)';
   poly(ctx, [[1130, 214], [1122, 236], [1134, 240], [1140, 220]]);
   ctx.fill();
-  // The cap: crown, gold band, the peak low over the eyes, its shadow hiding them.
-  ctx.fillStyle = 'rgba(10,8,12,0.85)';
-  poly(ctx, [[1118, 196], [1206, 196], [1206, 222], [1118, 228]]);
+  // The cap's shadow across the eyes: dark, but the eyes still read under it.
+  ctx.fillStyle = 'rgba(10,8,12,0.5)';
+  poly(ctx, [[1116, 198], [1208, 198], [1206, 224], [1118, 228]]);
   ctx.fill();
+  ctx.fillStyle = '#efe2cc';
+  for (const ex of [1136, 1168]) {
+    ctx.beginPath();
+    ctx.ellipse(ex, 222, 7, 3, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#120808';
+  for (const ex of [1134, 1166]) {
+    ctx.beginPath();
+    ctx.arc(ex, 222, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
   // The brows driven down hard into a V, the eyes narrowed slits under them.
   ctx.strokeStyle = '#0a0608';
   ctx.lineWidth = 5;
@@ -287,11 +328,11 @@ function drawGuard(ctx, t) {
   ctx.moveTo(1180, 206);
   ctx.lineTo(1158, 217);
   ctx.stroke();
-  ctx.fillStyle = '#3a1a14';
-  ctx.fillRect(1132, 220, 14, 3);
-  ctx.fillRect(1162, 219, 14, 3);
-  litShape(ctx, (c, dx, dy) => smoothPath(c, [[1116, 196], [1124, 160], [1166, 144], [1214, 152], [1224, 192]], dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#1e2640'; ctx.fillRect(0, 0, 1280, 720); ctx.fillStyle = '#c9a24a'; ctx.fillRect(1100, 180, 140, 12); }, rim: '#ffd27a', inkDepth: 40, rimWidth: 6 });
-  litShape(ctx, (c, dx, dy) => poly2(c, [[1124, 186], [1078, 204], [1084, 214], [1140, 202]], dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#0e1220'; ctx.fillRect(0, 0, 1280, 720); }, rim: '#ffd27a', inkDepth: 10, rimWidth: 4, outline: 3 });
+  // The cap square on the head: the crown over the skull, the gold band, the peak straight out
+  // over the eyes.
+  litShape(ctx, (c, dx, dy) => smoothPath(c, [[1114, 198], [1116, 168], [1140, 148], [1176, 144], [1206, 154], [1214, 198]], dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#1e2640'; ctx.fillRect(0, 0, 1600, 1000); ctx.fillStyle = '#c9a24a'; ctx.fillRect(1100, 184, 140, 12); }, rim: '#ffd27a', inkDepth: 40, rimWidth: 6 });
+  litShape(ctx, (c, dx, dy) => poly2(c, [[1110, 194], [1092, 208], [1100, 214], [1216, 210], [1216, 198]], dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#0e1220'; ctx.fillRect(0, 0, 1600, 1000); }, rim: '#ffd27a', inkDepth: 10, rimWidth: 4, outline: 3 });
+  ctx.restore();
   // The lens: a hot white point.
   const hg = ctx.createRadialGradient(TORCH.x, TORCH.y, 0, TORCH.x, TORCH.y, 60 + Math.sin(t * 9) * 3);
   hg.addColorStop(0, 'rgba(255,255,255,1)');
@@ -577,21 +618,6 @@ function drawRunner(ctx, t) {
   boot([[532, 604], [576, 598], [590, 626], [574, 660], [528, 668], [514, 652]], [[514, 652], [574, 660], [570, 672], [520, 674]]);
   // The bags, heaviest at the bottom; the straps bite into the jacket and bunch it.
   for (const [x, y, rx, ry, rot, leak] of PILE) duffel(ctx, x, y + bob, rx, ry, rot, leak);
-  // The webbing from the pile over the shoulder to the armpit, biting in; the jacket bunches round it.
-  const strapLine = (w, col) => {
-    ctx.strokeStyle = col;
-    ctx.lineWidth = w;
-    ctx.lineCap = 'butt';
-    ctx.beginPath();
-    ctx.moveTo(566, 296 + bob);
-    ctx.quadraticCurveTo(498, 318 + bob, 462, 396 + bob * 0.5);
-    ctx.stroke();
-  };
-  strapLine(30, INK);
-  strapLine(22, '#7a6440');
-  strapLine(6, '#b0915a');
-  fold(ctx, [500, 350], [486, 364], [476, 382], 3);
-  fold(ctx, [524, 360], [510, 378], [500, 396], 3);
   // A strap at the top of the pile frayed to a few threads.
   ctx.strokeStyle = BONE;
   ctx.lineWidth = 2;
@@ -607,24 +633,55 @@ function drawRunner(ctx, t) {
   // The hood: a peak over the brow at the front, the cloth draping back into the shoulders.
   // An adult's head, about a seventh of the standing height: small, low and pushed forward under
   // the load, the shoulders well over twice its width. The neck and the jacket collar join it on.
-  const collar = [[402, 300], [446, 278], [494, 288], [508, 330], [470, 362], [424, 360]];
+  // A short thick neck in the turned-up collar, leading down and back into the shoulders.
+  const collar = [[404, 322], [444, 300], [496, 304], [514, 348], [478, 390], [422, 388]];
   litShape(ctx, (c, dx, dy) => smoothPath(c, collar, dx, dy + bob * 0.7), toLight, { paint: () => { ctx.fillStyle = '#2c3654'; ctx.fillRect(0, 0, 1280, 720); }, inkDepth: 30, rimWidth: 8 });
-  fold(ctx, [430, 300], [452, 318], [476, 322], 3);
+  fold(ctx, [432, 326], [454, 342], [478, 346], 3);
   ctx.save();
-  ctx.translate(384, 300);
+  ctx.translate(398, 322);
   ctx.scale(0.62, 0.62);
   ctx.translate(-396, -304);
   const HOOD = [[286, 224], [326, 190], [388, 182], [450, 204], [488, 254], [510, 312], [522, 364], [482, 398], [426, 422], [360, 426], [308, 398], [276, 342], [270, 278]];
   const hood = (c, dx, dy) => smoothPath(c, HOOD, dx, dy + bob);
   // Dark cloth all round the mask, so it is the hardest white and black in the picture.
   litShape(ctx, hood, toLight, { paint: () => { ctx.fillStyle = '#1e263c'; ctx.fillRect(0, 0, 1280, 720); }, inkDepth: 56, rimWidth: 16 });
-  drawPlateMask(ctx, 368, 314 + bob, 72, 92, -0.28, 'half');
+  drawPlateMask(ctx, 368, 314 + bob, 72, 92, -0.4, 'half', true);
   ctx.strokeStyle = '#ffe6a8';
   ctx.lineWidth = 9;
   ctx.beginPath();
-  ctx.ellipse(368, 314 + bob, 72, 92, -0.28, -1.3, 0.5);
+  ctx.ellipse(368, 314 + bob, 72, 92, -0.4, -1.3, 0.5);
   ctx.stroke();
   ctx.restore();
+  // The near shoulder, drawn over the back of the hood and the foot of the pile: the head sits
+  // down between the shoulders, and one line runs hand, arm, shoulder, back, hip.
+  const SHOULDER = [[452, 326], [478, 300], [522, 290], [568, 304], [590, 346], [584, 404], [546, 440], [492, 444], [462, 424], [450, 384]];
+  litShape(ctx, (c, dx, dy) => smoothPath(c, SHOULDER, dx, dy + bob * 0.7), toLight, {
+    paint: () => { ctx.fillStyle = '#4a5a80'; ctx.fillRect(0, 0, 1280, 720); },
+    inkDepth: 40,
+    rimWidth: 12,
+    detail: () => fold(ctx, [470, 330], [500, 318], [540, 322], 3),
+  });
+  // How the load is carried: webbing from the pile over the near shoulder, down to the armpit,
+  // and a chest strap across under it, both pulled tight and biting into the jacket.
+  const webbing = (pts, w) => {
+    for (const [lw, col] of [[w + 8, INK], [w, '#7a6440'], [Math.max(3, w * 0.25), '#b0915a']]) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1] + bob * 0.7);
+      ctx.bezierCurveTo(pts[1][0], pts[1][1] + bob * 0.7, pts[2][0], pts[2][1] + bob * 0.7, pts[3][0], pts[3][1] + bob * 0.7);
+      ctx.stroke();
+    }
+  };
+  webbing([[596, 298], [548, 300], [500, 356], [478, 432]], 16);
+  webbing([[470, 430], [524, 460], [584, 468], [640, 452]], 14);
+  // The jacket bunched each side of the webbing where it bites.
+  fold(ctx, [532, 296], [520, 314], [508, 330], 3);
+  fold(ctx, [556, 308], [540, 330], [526, 352], 3);
+  fold(ctx, [498, 392], [508, 410], [504, 428], 3);
+  fold(ctx, [530, 440], [548, 432], [570, 436], 3);
+  fold(ctx, [540, 462], [560, 474], [586, 476], 3);
 }
 
 /** Fill a smooth closed outline with the current fill style. */
