@@ -1,9 +1,10 @@
 // The screenshot scenes behind ?shot=title|play|end (with &seed=N). Each plays the real rules
 // forward from a fresh seeded run, steered by the autopilot, and stops at a moment chosen by what
 // happened in it, so the same seed always gives the same frame.
-import { EV_CAUGHT, createRun, stepRun } from './stealth-run.js';
+import { EV_CAUGHT, createRun, secondsLeft, stepRun } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
-import { DRILL } from './bank-floor.js';
+import { cameraFor } from './bank-floor.js';
+import { CONE, coneRange } from './guard-cones.js';
 
 const DECIDE_EVERY = 6;
 
@@ -20,6 +21,24 @@ function playUntil(run, stop, greed = 3, limitSeconds = 60) {
   return false;
 }
 
+/** Is this frame the late, readable moment the play screenshot wants? */
+export function lateMoment(r) {
+  const p = r.player;
+  if (r.over || r.patrol < 2 || secondsLeft(r) > 14 || secondsLeft(r) < 6 || p.weight < 3 || p.suspicion > 0.3) return false;
+  if (p.y < 240 || p.y > 600 || p.x < 420 || p.x > 900) return false;
+  const cam = cameraFor(p, secondsLeft(r));
+  const inView = (x, y, m) => Math.abs(x - cam.cx) < cam.vw / 2 - m && Math.abs(y - cam.cy) < cam.vh / 2 - m;
+  if (Math.abs(p.x - cam.cx) > cam.vw * 0.3 || Math.abs(p.y - cam.cy) > cam.vh * 0.32) return false;
+  // Two guards with their whole beam inside the frame: the torch and both far corners of the wedge.
+  const whole = r.guards.filter((w) => {
+    if (!w.active || w.kind === 'camera') return false;
+    const range = coneRange(r.patrol, w.kind);
+    return [0, -CONE.halfAngle, CONE.halfAngle].every((d) => inView(w.x + Math.cos(w.look + d) * range, w.y + Math.sin(w.look + d) * range, 12)) && inView(w.x, w.y, 30);
+  });
+  if (whole.length < 2) return false;
+  return r.loot.some((l) => l.kind === 'cash' && Math.hypot(l.x - p.x, l.y - p.y) < 190);
+}
+
 /**
  * Stage the named scene. Returns { screen, run, t, best }: the screen to draw, the run to draw it
  * from, the animation clock and the best score to show.
@@ -27,22 +46,21 @@ function playUntil(run, stop, greed = 3, limitSeconds = 60) {
 export function stageShot(name, seed) {
   const run = createRun(seed);
   if (name === 'play') {
-    // The job's one clear moment: HALF heavy with bags, slipping past the edge of a torch beam,
-    // with FULL on the drill in the same frame. Found by replaying the seed and taking the first
-    // frame that has all three; the replay is deterministic, so the frame always is.
+    // The job's one clear moment, late: ALARM or worse with the patrol above x2, the camera pulled
+    // back for the getaway, two torch beams whole on screen, HALF between them with a full bag and
+    // cash within reach. Found by replaying the seed and taking the first frame that has it all;
+    // the replay is deterministic, so the frame always is.
     const probe = createRun(seed);
     let pick = -1;
     let frames = 0;
+    // The last frame of the first stretch that qualifies: the patrol has climbed furthest by then.
     playUntil(probe, (r) => {
       frames += 1;
-      const p = r.player;
-      const nearDrill = Math.abs(p.x - DRILL.x) < 330 && Math.abs(p.y - DRILL.y) < 150 && !r.drill.open;
-      const edge = r.guards.some((w) => w.active && w.kind !== 'camera' && Math.hypot(w.x - p.x, w.y - p.y) < 230 && Math.hypot(w.x - p.x, w.y - p.y) > 110);
-      if (!r.over && r.time > 20 && p.weight >= 2.5 && p.moving && nearDrill && edge && p.suspicion < 0.25) {
+      if (lateMoment(r)) {
         pick = frames;
-        return true;
+        return false;
       }
-      return false;
+      return pick > 0;
     }, 5);
     let n = 0;
     if (pick > 0) playUntil(run, () => (n += 1) >= pick, 5);

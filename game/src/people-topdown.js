@@ -215,6 +215,12 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
     const sx = x + px * side * s * 0.5;
     const sy = y + py * side * s * 0.5;
     const reach = s * 0.42 + swing;
+    if (pose === 'wave' && side > 0) {
+      // Waving HALF in: the arm thrown out wide, sweeping back and forth.
+      const sweep = Math.sin(walk * 9) * s * 0.45;
+      arm(ctx, sx, sy, sx + px * s * 0.8 + fx * sweep, sy + py * s * 0.8 + fy * sweep, s, '#6b5a48', '#111');
+      continue;
+    }
     arm(ctx, sx, sy, sx + fx * reach + px * side * s * 0.12, sy + fy * reach + py * side * s * 0.12, s, '#6b5a48', '#111');
   }
   // Webbing: a strap from each shoulder to the bag.
@@ -230,9 +236,12 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
   const hx = x + fx * s * 0.05;
   const hy = y + fy * s * 0.05;
   shaded(ctx, () => ell(ctx, hx, hy, s * 0.27, s * 0.25, f), '#2f2823', f, hx, hy, Math.max(2, s * 0.06));
-  plateFromAbove(ctx, hx + fx * s * 0.22, hy + fy * s * 0.22, f, s * 1.15, phase);
+  // The player's head is tipped back, the plate turned up to the camera: the brightest mark on
+  // the floor. Everyone else's plate is seen edge-on at the front of the hood.
+  if (rim) plateFromAbove(ctx, hx + fx * s * 0.1, hy + fy * s * 0.1, f, s * 1.55, phase);
+  else plateFromAbove(ctx, hx + fx * s * 0.22, hy + fy * s * 0.22, f, s * 1.15, phase);
   // Rim light on the leading shoulder edge (for the player: a hard rim right round the shoulders).
-  ctx.strokeStyle = rim ? '#ffd27a' : AMBER;
+  ctx.strokeStyle = rim ? '#f4f8ff' : AMBER;
   ctx.lineWidth = Math.max(1.5, s * (rim ? 0.06 : 0.045));
   ctx.beginPath();
   if (rim) ctx.ellipse(x, y, s * 0.31, s * 0.61, f, -2.2, 2.2);

@@ -4,27 +4,27 @@
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
 import { CONE, coneRange, conePolygon } from './guard-cones.js';
 import { drawCrewFromAbove, drawGuardFromAbove, drawLootFromAbove } from './people-topdown.js';
-import { drawArrestPhoto, drawCoverBeam, drawCoverGuard, drawCoverRobber, drawCoverRoom, drawCoverVault } from './cover-art.js';
-import { DRILL, FIELD, GUARDS, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS } from './bank-floor.js';
+import { drawArrestPhoto } from './cover-art.js';
+import { drawBlazeTitle } from './cover-blaze.js';
+import { DRILL, FIELD, GUARDS, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, cameraFor } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
 const FONT = '"Arial Black", "Arial Bold", Impact, "Helvetica Neue", sans-serif';
 const TILE = 64;
-/** The play camera's zoom: close enough that HALF, the guards and the bags read at thumbnail size. */
-const ZOOM = 1.9;
 const STAGE_COLOR = { QUIET: '#ffd45e', SUSPICIOUS: '#ffab2e', ALARM: '#ff7a22', 'FULL RESPONSE': '#ff3b2a' };
 
 /** The hall's stone tiles, the bay's concrete with hazard paint, the vault's steel plate. */
 function floorTiles(ctx, w, h, lit) {
-  const a = lit ? '#eaa947' : '#2a211a';
-  const b = lit ? '#d99434' : '#221a14';
+  // A cool mid-tone stone at night, so black figures and amber light both stand out on it.
+  const a = lit ? '#ffd67e' : '#5d6979';
+  const b = lit ? '#f7c96a' : '#566272';
   for (let y = 0; y < h; y += TILE) {
     for (let x = 0; x < w; x += TILE) {
       ctx.fillStyle = ((x + y) / TILE) % 2 ? a : b;
       ctx.fillRect(x, y, TILE, TILE);
     }
   }
-  ctx.strokeStyle = lit ? 'rgba(120,60,10,0.45)' : 'rgba(0,0,0,0.5)';
+  ctx.strokeStyle = lit ? 'rgba(150,80,10,0.4)' : 'rgba(18,26,38,0.55)';
   ctx.lineWidth = 2;
   for (let x = 0; x <= w; x += TILE) {
     ctx.beginPath();
@@ -39,14 +39,14 @@ function floorTiles(ctx, w, h, lit) {
     ctx.stroke();
   }
   // The loading bay: concrete, with hazard stripes along the shutter line.
-  ctx.fillStyle = lit ? '#c9b08a' : '#1c1d21';
+  ctx.fillStyle = lit ? '#f2cf8a' : '#4a5361';
   ctx.fillRect(0, FIELD.top, SHUTTER.x, h - FIELD.top);
   ctx.save();
   ctx.beginPath();
   ctx.rect(SHUTTER.x - 34, SHUTTER.top, 34, SHUTTER.bottom - SHUTTER.top);
   ctx.clip();
   for (let y = SHUTTER.top - 40; y < SHUTTER.bottom; y += 28) {
-    ctx.fillStyle = lit ? '#ffcf3a' : '#7a6420';
+    ctx.fillStyle = lit ? '#fff3d0' : '#c9ced6';
     ctx.beginPath();
     ctx.moveTo(SHUTTER.x - 34, y);
     ctx.lineTo(SHUTTER.x, y + 14);
@@ -56,9 +56,9 @@ function floorTiles(ctx, w, h, lit) {
   }
   ctx.restore();
   // The vault's floor: steel plate.
-  ctx.fillStyle = lit ? '#b9b2a4' : '#1a1c20';
+  ctx.fillStyle = lit ? '#e8d7b4' : '#3d4654';
   ctx.fillRect(1110, FIELD.top, w - 1110, h - FIELD.top);
-  ctx.strokeStyle = lit ? 'rgba(60,50,40,0.4)' : 'rgba(255,255,255,0.05)';
+  ctx.strokeStyle = lit ? 'rgba(60,50,40,0.4)' : 'rgba(200,215,235,0.12)';
   for (let y = FIELD.top; y < h; y += 40) {
     ctx.beginPath();
     ctx.moveTo(1110, y);
@@ -81,9 +81,9 @@ function halftone(ctx, w, h, color, step, size) {
 /** A wall block: heavy ink, a lit top edge; the teller counter gets a wooden top. */
 function wallBlock(ctx, w, lit) {
   const counter = w.h === 40 && w.w > 300;
-  ctx.fillStyle = counter ? (lit ? '#9a5a26' : '#3e2414') : lit ? '#6b5a4a' : '#0e0c0b';
+  ctx.fillStyle = counter ? (lit ? '#6f6656' : '#1f2734') : lit ? '#5a5248' : '#11151c';
   ctx.fillRect(w.x, w.y, w.w, w.h);
-  ctx.fillStyle = counter ? (lit ? '#d8904a' : '#5a3620') : lit ? '#a8927a' : '#2c2622';
+  ctx.fillStyle = counter ? (lit ? '#a89a80' : '#3c475a') : lit ? '#8e8270' : '#2b3341';
   ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(10, w.h - 8));
   ctx.strokeStyle = INK;
   ctx.lineWidth = 6;
@@ -107,22 +107,9 @@ function makeLayer(lit) {
   c.height = VIEW.height;
   const ctx = c.getContext('2d');
   floorTiles(ctx, c.width, c.height, lit);
-  halftone(ctx, c.width, c.height, lit ? 'rgba(255,248,215,0.2)' : 'rgba(0,0,0,0.3)', lit ? 11 : 9, lit ? 2.4 : 2.1);
-  if (!lit) {
-    // Night lamps: low amber pools on the hall floor, hatched where they fade.
-    for (const [lx, ly, lr] of [[690, 300, 150], [470, 600, 130], [900, 620, 120], [160, 230, 110]]) {
-      const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr);
-      g.addColorStop(0, 'rgba(245,166,35,0.34)');
-      g.addColorStop(0.7, 'rgba(245,166,35,0.12)');
-      g.addColorStop(1, 'rgba(245,166,35,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(lx, ly, lr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  halftone(ctx, c.width, c.height, lit ? 'rgba(255,248,215,0.25)' : 'rgba(16,24,38,0.22)', lit ? 11 : 9, lit ? 2.4 : 2.1);
   // Every wall throws a hard, angular shadow down and to the right.
-  ctx.fillStyle = lit ? 'rgba(40,18,4,0.55)' : 'rgba(0,0,0,0.6)';
+  ctx.fillStyle = lit ? 'rgba(90,40,4,0.45)' : 'rgba(12,18,30,0.55)';
   for (const w of WALLS) {
     const d = 34;
     ctx.beginPath();
@@ -198,8 +185,8 @@ export function createRenderer(canvas) {
     const span = def.amp + CONE.halfAngle;
     const centre = def.kind === 'camera' ? def.base : w.heading;
     ctx.setLineDash([10, 12]);
-    ctx.strokeStyle = swarm ? 'rgba(255,120,90,0.55)' : 'rgba(255,220,140,0.45)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = swarm ? 'rgba(255,150,120,0.4)' : 'rgba(255,230,170,0.35)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(w.x, w.y, range, centre - span, centre + span);
     ctx.stroke();
@@ -222,8 +209,8 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 5;
     ctx.lineJoin = 'round';
     ctx.stroke();
-    ctx.strokeStyle = swarm ? 'rgba(255,90,50,0.8)' : 'rgba(245,166,35,0.75)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = swarm ? '#ff6a3a' : '#ffc23a';
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.restore();
   }
@@ -247,29 +234,28 @@ export function createRenderer(canvas) {
   function drawCrew(run, t) {
     const hurry = run.stage === 'FULL RESPONSE' || secondsLeft(run) <= 10;
     drawVan(ctx, 26, VAN.y - 120, 190, 240, t, { hurry });
-    // CRESCENT watching the bay door; FULL working the drill (or loading the vault once it's open).
-    drawCrewFromAbove(ctx, 250, 196, Math.PI / 2 + Math.sin(t * 0.7) * 0.4, 40, { phase: 'crescent', moving: false, pose: 'stand' });
+    // CRESCENT watching the bay door; in the getaway they come to the van's open doors and wave
+    // HALF in. FULL works the drill (or loads the vault once it's open).
+    if (secondsLeft(run) <= 15) drawCrewFromAbove(ctx, 296, 470, 0, 44, { phase: 'crescent', moving: false, pose: 'wave', walk: t });
+    else drawCrewFromAbove(ctx, 250, 196, Math.PI / 2 + Math.sin(t * 0.7) * 0.4, 40, { phase: 'crescent', moving: false, pose: 'stand' });
     const full = run.drill.open ? { x: 1150, y: 330 } : { x: 1006, y: 352 };
     drawCrewFromAbove(ctx, full.x, full.y, Math.PI / 2, 40, { phase: 'full', moving: run.drill.open, pose: 'reach', walk: t * 3 });
   }
 
   /**
    * The floor, the loot, the cones and the cast for one moment of a run, seen through a camera
-   * that follows HALF at `zoom` (clamped to the building's walls).
+   * that follows HALF. In the last 15 s it pulls back (ZOOM to GETAWAY_ZOOM) and leans toward
+   * the middle of the hall, so the route from the vault to the van is on screen for the run home.
    */
-  function drawWorld(run, t, zoom = ZOOM) {
+  function drawWorld(run, t) {
+    // Loose clamp: HALF stays in the middle third even against a wall; past the building is ink.
+    const { pull, zoom, cx, cy, fh } = cameraFor(run.player, secondsLeft(run));
     ctx.fillStyle = INK;
     ctx.fillRect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
     ctx.clip();
-    const fh = VIEW.height - FIELD.top;
-    const vw = VIEW.width / zoom;
-    const vh = fh / zoom;
-    // Loose clamp: HALF stays in the middle third even against a wall; past the building is ink.
-    const cx = Math.max(vw / 2 - 90, Math.min(VIEW.width - vw / 2 + 90, run.player.x));
-    const cy = Math.max(FIELD.top + vh / 2 - 70, Math.min(VIEW.height - vh / 2 + 70, run.player.y));
     ctx.translate(VIEW.width / 2, FIELD.top + fh / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-cx, -cy);
@@ -290,40 +276,36 @@ export function createRenderer(canvas) {
     const walls = wallsOf(run);
     run.guards.forEach((w, i) => { if (w.active) drawBeam(run, w, i, walls); });
     drawDrill(ctx, DRILL.x, DRILL.y, 34, run.drill.progress, run.drill.jammed, run.drill.kick / 0.7, t);
+    // The drill's progress lives on the drill, not in a popup.
     if (run.drill.jammed) outlinedText(ctx, 'JAMMED', DRILL.x, DRILL.y + 72, 26, RED, { align: 'center', width: 7 });
+    else if (!run.drill.open) outlinedText(ctx, `DRILL ${Math.floor(run.drill.progress * 100)}%`, DRILL.x, DRILL.y + 66, 18, PAPER, { align: 'center', width: 5 });
     for (const l of run.loot) {
       const bob = Math.sin(t * 3 + l.id) * 2;
       drawLootFromAbove(ctx, l.x, l.y + bob * 0.3, l.kind, l.kind === 'cash' ? 22 : 26, t);
     }
     drawCrew(run, t);
-    // HALF, with the rattle a cone can catch drawn as a ring.
+    // HALF. The bags rattle: the noise ring is how far out a cone can catch them, labelled so it
+    // reads as what it is. Cool white, not amber: amber is light and money only.
     const p = run.player;
     const gr = rattleRadius(p.weight);
-    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr + 16);
-    g.addColorStop(0, 'rgba(255,214,94,0.4)');
-    g.addColorStop(1, 'rgba(255,214,94,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, gr + 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.setLineDash([8, 7]);
-    ctx.strokeStyle = p.seenBy >= 0 ? RED : GOLD;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const scared = p.suspicion > 0.05 || run.endReason === 'caught';
-    // HALF is the brightest-edged figure on the floor: a hard amber backlight just around the body.
-    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 74);
-    back.addColorStop(0, 'rgba(255,214,120,0.55)');
-    back.addColorStop(0.6, 'rgba(245,166,35,0.3)');
-    back.addColorStop(1, 'rgba(245,166,35,0)');
+    if (p.weight > 0) {
+      ctx.strokeStyle = p.seenBy >= 0 ? RED : 'rgba(225,236,250,0.7)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
+      ctx.stroke();
+      outlinedText(ctx, 'BAG NOISE', p.x, p.y + gr + 12, 11, '#e6eefa', { align: 'center', width: 3.5 });
+    }
+    // HALF is the brightest figure on the floor: a pale light edge just around the body.
+    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 66);
+    back.addColorStop(0, 'rgba(245,248,255,0.5)');
+    back.addColorStop(0.6, 'rgba(225,236,255,0.22)');
+    back.addColorStop(1, 'rgba(225,236,255,0)');
     ctx.fillStyle = back;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 74, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 66, 0, Math.PI * 2);
     ctx.fill();
-    drawCrewFromAbove(ctx, p.x, p.y, p.facing, 48, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
+    drawCrewFromAbove(ctx, p.x, p.y, p.facing, 48 + 10 * pull, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
     if (p.suspicion > 0) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 9;
@@ -340,7 +322,7 @@ export function createRenderer(canvas) {
       ctx.save();
       ctx.globalAlpha = w.arrive;
       if (w.kind === 'camera') drawCamera(ctx, w.x, w.y, w.look, 34, t);
-      else drawGuardFromAbove(ctx, w.x, w.y, w.heading, w.look, 46, { walk: w.step, alarm: run.patrol >= 1.55 });
+      else drawGuardFromAbove(ctx, w.x, w.y, w.heading, w.look, 46 + 10 * pull, { walk: w.step, alarm: run.patrol >= 1.55 });
       ctx.restore();
     });
     // ALARM and up: red beacons turning in the hall's corners.
@@ -364,9 +346,13 @@ export function createRenderer(canvas) {
     // Popups in screen space (fixed size whatever the zoom), stacked so no two overlap. Grab popups
     // sit beside HALF on the side away from the nearest guard, so they never cover one.
     const toScreen = (wx, wy) => [(wx - cx) * zoom + VIEW.width / 2, (wy - cy) * zoom + FIELD.top + fh / 2];
+    // One popup at a time: the newest money popup if there is one, else the newest of the rest.
     const placed = [];
-    const ordered = run.popups.filter((pp) => pp.tone !== 'stage').sort((a, b) => (a.tone === 'risk' || a.tone === 'gold' ? -1 : 0) - (b.tone === 'risk' || b.tone === 'gold' ? -1 : 0));
-    for (const pp of ordered) {
+    const isMoney = (pp) => pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'bank';
+    const pool = run.popups.filter((pp) => pp.tone !== 'stage');
+    const money = pool.filter(isMoney);
+    const shown = (money.length ? money : pool).reduce((best, pp) => (!best || pp.age < best.age ? pp : best), null);
+    for (const pp of shown ? [shown] : []) {
       const rise = pp.age * 46;
       const a = Math.min(1, 2.2 - pp.age * 1.4);
       const size = pp.tone === 'risk' || pp.tone === 'bank' ? 54 : 30;
@@ -404,10 +390,10 @@ export function createRenderer(canvas) {
       outlinedText(ctx, `${stagePop.text}!  PATROL x${run.patrol.toFixed(2)}`, 640, 375, 54, STAGE_COLOR[stagePop.text], { align: 'center', width: 12 });
       ctx.restore();
     }
-    // The last ten seconds: the getaway. The floor throbs red at the edges.
+    // ALARM and up, red spills in at the edges; in the last ten seconds it throbs.
     const left = secondsLeft(run);
-    if (left <= 10 && !run.over) {
-      const pulse = 0.35 + 0.25 * Math.sin(t * 10);
+    if ((left <= 10 || run.patrol >= 1.55) && !run.over) {
+      const pulse = left <= 10 ? 0.35 + 0.25 * Math.sin(t * 10) : 0.28 + 0.08 * Math.sin(t * 5);
       const v = ctx.createRadialGradient(640, 408, 260, 640, 408, 760);
       v.addColorStop(0, 'rgba(255,40,20,0)');
       v.addColorStop(1, `rgba(255,40,20,${pulse})`);
@@ -422,6 +408,13 @@ export function createRenderer(canvas) {
 
   /** The HUD band: $ IN THE VAN and what's in the bags, the clock, PATROL xN.NN with its named stage. */
   function drawHud(run, best, t) {
+    // The controls, for the first seconds of a job (the title keeps to one prompt).
+    if (run.time < 4) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 4 - run.time);
+      outlinedText(ctx, 'ARROWS / WASD sneak  ·  bags go in the van  ·  M mute', 640, 690, 26, PAPER, { align: 'center', width: 7 });
+      ctx.restore();
+    }
     ctx.fillStyle = INK;
     ctx.fillRect(0, 0, VIEW.width, FIELD.top);
     ctx.fillStyle = AMBER;
@@ -477,72 +470,33 @@ export function createRenderer(canvas) {
 
   /** The title screen: the job's own floor and cones behind, HALF and a guard large, the title, the hook, one key. */
   function drawTitle(run, t) {
-    // The cover: the hall at night, the vault far back with FULL on the drill, a guard in the lit
-    // doorway, the torch cutting across, HALF caught at its edge with the haul.
-    const horizon = 560;
-    drawCoverRoom(ctx, VIEW.width, VIEW.height, t, horizon);
-    // The lit corridor behind the doorway, and its spill on the wet floor.
-    const door = { x: 1046, y: 318, w: 190, h: horizon - 318 };
-    const cg = ctx.createLinearGradient(0, door.y, 0, door.y + door.h);
-    cg.addColorStop(0, '#f7c66a');
-    cg.addColorStop(1, '#d8862a');
-    ctx.fillStyle = cg;
-    ctx.fillRect(door.x, door.y, door.w, door.h);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(door.x, door.y, door.w, door.h);
-    ctx.fillStyle = 'rgba(245,166,35,0.22)';
-    ctx.beginPath();
-    ctx.moveTo(door.x, horizon);
-    ctx.lineTo(door.x + door.w, horizon);
-    ctx.lineTo(door.x + door.w + 120, VIEW.height);
-    ctx.lineTo(door.x - 160, VIEW.height);
-    ctx.closePath();
-    ctx.fill();
-    drawCoverVault(ctx, 800, 492, 66, t);
-    const torchDir = { dx: -1, dy: 0.12 };
-    drawCoverGuard(ctx, 1150, 560, 0.98, torchDir);
-    // The torch's beam: from the guard's raised hand toward HALF.
-    const tx = 1150 - 175 * 0.98;
-    const ty = 560 - 88 * 0.98;
-    const aim = Math.atan2(372 - ty, 560 - tx) + Math.sin(t * 0.9) * 0.02;
-    drawCoverBeam(ctx, tx, ty, aim, 0.2, 1150, t);
-    // HALF, the largest thing on the screen.
-    drawCoverRobber(ctx, 372 + Math.sin(t * 1.1) * 2, 262, 1.05, t);
-    // The beam falls across HALF too: caught at its edge.
-    ctx.save();
-    ctx.globalAlpha = 0.3;
-    drawCoverBeam(ctx, tx, ty, aim, 0.2, 1150, t);
-    ctx.restore();
-    // The title, top right.
-    outlinedText(ctx, 'A 60-SECOND STEALTH HEIST', 1244, 52, 24, AMBER, { width: 7, align: 'right' });
-    outlinedText(ctx, 'LAST', 1244, 132, 78, PAPER, { width: 16, shadow: 7, align: 'right' });
-    const tg = ctx.createLinearGradient(0, 140, 0, 250);
-    tg.addColorStop(0, '#fff2a8');
-    tg.addColorStop(0.5, '#ffc23a');
-    tg.addColorStop(1, '#f08a12');
-    outlinedText(ctx, 'QUARTER', 1244, 246, 118, tg, { width: 22, shadow: 10, align: 'right' });
-    outlinedText(ctx, 'Every bag pays more and slows you down.', 1244, 290, 26, PAPER, { width: 8, align: 'right' });
-    outlinedText(ctx, "It only counts once it's in the van.", 1244, 324, 26, GOLD, { width: 8, align: 'right' });
-    // One key prompt.
+    // The panel: torch burst, HALF and the guard in black ink, the notes in the air, the
+    // lettering, the hook along the bottom. Then the one key prompt.
+    drawBlazeTitle(ctx, VIEW.width, VIEW.height, t);
+    keyButton(1062, 600, 'PRESS SPACE', t);
+  }
+
+  /** The one bright key prompt, used on the title and on game over. */
+  function keyButton(x, y, text, t) {
     const pulse = 1 + Math.sin(t * 5) * 0.04;
     ctx.save();
-    ctx.translate(880, 640);
+    ctx.translate(x, y);
     ctx.scale(pulse, pulse);
+    ctx.font = `900 46px ${FONT}`;
+    const half = ctx.measureText(text).width / 2 + 34;
     ctx.fillStyle = INK;
     ctx.beginPath();
-    ctx.roundRect(-230, -44, 460, 82, 20);
+    ctx.roundRect(-half + 8, -40, half * 2, 82, 18);
     ctx.fill();
-    ctx.fillStyle = GOLD;
+    ctx.fillStyle = '#ffe066';
     ctx.beginPath();
-    ctx.roundRect(-222, -50, 452, 78, 18);
+    ctx.roundRect(-half, -48, half * 2, 80, 18);
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 6;
     ctx.stroke();
-    outlinedText(ctx, 'PRESS SPACE', 4, 6, 50, INK, { align: 'center', width: 0.1 });
+    outlinedText(ctx, text, 0, 6, 46, INK, { align: 'center', width: 0.1 });
     ctx.restore();
-    outlinedText(ctx, 'ARROWS / WASD sneak  ·  M mute', 880, 706, 22, PAPER, { align: 'center', width: 6 });
   }
 
   /** Game over: this run's story in big tiles over the frozen final moment. */
@@ -553,51 +507,62 @@ export function createRenderer(canvas) {
     const caught = run.endReason === 'caught';
     // The arrest photo: HALF in the plate under a hard flash, the height chart behind, the
     // placard naming who made the arrest (or the van leaving without them).
-    const fx = 290;
-    const photo = { x: 40, y: 40, w: 500, h: 640 };
+    const fx = 304;
+    const photo = { x: 24, y: 24, w: 560, h: 672 };
     ctx.save();
     ctx.beginPath();
     ctx.rect(photo.x, photo.y, photo.w, photo.h);
-    ctx.fillStyle = '#2b241d';
+    ctx.fillStyle = '#7a6c58';
     ctx.fill();
     ctx.clip();
     // Height chart: ruled lines with feet marked.
-    ctx.strokeStyle = 'rgba(230,215,180,0.35)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < 16; i += 1) {
+    ctx.strokeStyle = 'rgba(30,22,14,0.45)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 17; i += 1) {
       const y = photo.y + 30 + i * 40;
       ctx.beginPath();
       ctx.moveTo(photo.x, y);
-      ctx.lineTo(photo.x + (i % 2 ? 40 : photo.w), y);
+      ctx.lineTo(photo.x + (i % 2 ? 44 : photo.w), y);
       ctx.stroke();
-      if (i % 2 === 0) outlinedText(ctx, `${7 - i / 2}'`, photo.x + photo.w - 14, y - 6, 18, 'rgba(230,215,180,0.6)', { align: 'right', width: 0.1 });
+      if (i % 2 === 0) outlinedText(ctx, `${7 - i / 2}'`, photo.x + photo.w - 14, y - 6, 20, 'rgba(30,22,14,0.7)', { align: 'right', width: 0.1 });
     }
-    // The flash: hard white on the wall behind, falling off fast.
-    const g = ctx.createRadialGradient(fx + 60, 220, 10, fx + 30, 260, 420);
-    g.addColorStop(0, 'rgba(255,250,235,0.85)');
-    g.addColorStop(0.35, 'rgba(255,214,140,0.25)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
+    // The flash: a hard white burst on the wall behind, falling off fast.
+    const g = ctx.createRadialGradient(fx + 50, 230, 10, fx + 30, 270, 520);
+    g.addColorStop(0, 'rgba(255,255,250,1)');
+    g.addColorStop(0.3, 'rgba(255,240,205,0.7)');
+    g.addColorStop(0.7, 'rgba(255,210,140,0.2)');
+    g.addColorStop(1, 'rgba(0,0,0,0.25)');
     ctx.fillStyle = g;
     ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
     // The hard shadow the flash throws on the wall, behind and to the left, then HALF.
     ctx.save();
     ctx.filter = 'brightness(0)';
-    ctx.globalAlpha = 0.55;
-    drawArrestPhoto(ctx, fx - 46, 432, 1.0, caught);
+    ctx.globalAlpha = 0.5;
+    drawArrestPhoto(ctx, fx - 50, 452, 1.1, caught);
     ctx.restore();
-    drawArrestPhoto(ctx, fx, 420, 1.0, caught);
+    drawArrestPhoto(ctx, fx, 440, 1.1, caught);
     ctx.restore();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 10;
+    ctx.lineWidth = 12;
     ctx.strokeRect(photo.x, photo.y, photo.w, photo.h);
     // The placard.
     ctx.fillStyle = INK;
-    ctx.fillRect(110, 556, 360, 104);
+    ctx.fillRect(114, 582, 380, 100);
     ctx.strokeStyle = AMBER;
     ctx.lineWidth = 3;
-    ctx.strokeRect(118, 564, 344, 88);
-    outlinedText(ctx, caught ? `HELD BY ${run.caughtBy}` : 'THE VAN LEFT', fx, 600, 28, caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
-    outlinedText(ctx, `0:${String(Math.min(59, Math.floor(run.time))).padStart(2, '0')}  ·  ${caught ? 'CAUGHT' : "TIME'S UP"}`, fx, 640, 26, PAPER, { align: 'center', width: 0.1 });
+    ctx.strokeRect(122, 590, 364, 84);
+    outlinedText(ctx, caught ? `HELD BY ${run.caughtBy}` : 'THE VAN LEFT', fx, 626, 30, caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
+    outlinedText(ctx, `0:${String(Math.min(59, Math.floor(run.time))).padStart(2, '0')}  ·  ${money(run.banked)} IN THE VAN`, fx, 664, 24, PAPER, { align: 'center', width: 0.1 });
+    // The headline.
+    const hg = ctx.createLinearGradient(0, -92, 0, 0);
+    hg.addColorStop(0, caught ? '#ffd0a0' : '#fff2a8');
+    hg.addColorStop(1, caught ? '#ff3b1e' : '#f08a12');
+    ctx.save();
+    ctx.translate(612, 146);
+    ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.fillStyle = hg;
+    outlinedText(ctx, caught ? 'CAUGHT' : "TIME'S UP", 0, 0, 120, hg, { width: 20, shadow: 8 });
+    ctx.restore();
     // Tiles.
     const tile = (x, y, w, h, label, value, color, size) => {
       ctx.fillStyle = '#2a190b';
@@ -610,26 +575,22 @@ export function createRenderer(canvas) {
       outlinedText(ctx, label, x + 20, y + 36, 22, AMBER, { width: 0.1 });
       outlinedText(ctx, value, x + 18, y + h - 22, size, color, { width: 3 });
     };
-    tile(580, 60, 660, 230, 'HAUL IN THE VAN', `$${money(run.banked)}`, GOLD, 140);
-    tile(580, 310, 320, 150, 'BEST', `$${money(Math.max(best, run.banked))}`, isNewBest ? '#7dffb0' : PAPER, 58);
-    tile(920, 310, 320, 150, 'STAGE REACHED', run.stageReached, STAGE_COLOR[run.stageReached], run.stageReached.length > 8 ? 34 : 54);
-    if (isNewBest) outlinedText(ctx, 'NEW BEST!', 880, 346, 24, '#7dffb0', { align: 'right', width: 7 });
+    tile(612, 176, 640, 196, 'HAUL IN THE VAN', `$${money(run.banked)}`, GOLD, 120);
+    tile(612, 386, 312, 124, 'BEST', `$${money(Math.max(best, run.banked))}`, isNewBest ? '#7dffb0' : PAPER, 50);
+    tile(940, 386, 312, 124, 'STAGE REACHED', run.stageReached, STAGE_COLOR[run.stageReached], run.stageReached.length > 8 ? 31 : 50);
+    if (isNewBest) outlinedText(ctx, 'NEW BEST!', 904, 422, 22, '#7dffb0', { align: 'right', width: 7 });
     // The rank stamp.
     ctx.save();
-    ctx.translate(910, 560);
-    ctx.rotate(-0.05);
+    ctx.translate(932, 560);
+    ctx.rotate(-0.04);
     ctx.strokeStyle = RED;
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.roundRect(-330, -50, 660, 88, 10);
+    ctx.roundRect(-316, -40, 632, 70, 10);
     ctx.stroke();
-    outlinedText(ctx, `RANK: ${rankFor(run.banked)}`, 0, 16, 48, '#ff6a4a', { align: 'center', width: 8 });
+    outlinedText(ctx, `RANK: ${rankFor(run.banked)}`, 0, 13, 40, '#ff6a4a', { align: 'center', width: 8 });
     ctx.restore();
-    const pulse = 0.75 + 0.25 * Math.sin(t * 5);
-    ctx.save();
-    ctx.globalAlpha = pulse;
-    outlinedText(ctx, 'PRESS SPACE FOR ANOTHER JOB', 910, 680, 38, GOLD, { align: 'center', width: 9 });
-    ctx.restore();
+    keyButton(932, 650, 'SPACE: NEXT JOB', t);
   }
 
   return { ctx, drawWorld, drawHud, drawTitle, drawGameOver };
