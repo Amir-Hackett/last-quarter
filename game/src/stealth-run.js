@@ -34,11 +34,12 @@ export function patrolStage(patrol) {
 
 /** The loot: what it pays, how heavy it is (weight slows HALF and widens the rattle). */
 export const LOOT = {
-  cash: { value: 250, weight: 1 },
-  duffel: { value: 600, weight: 2.5 },
-  gold: { value: 1500, weight: 4 },
+  cash: { value: 300, weight: 1 },
+  duffel: { value: 700, weight: 2.5 },
+  gold: { value: 1700, weight: 4 },
 };
-export const PLAYER = { radius: 24, speed: 250, slowPerWeight: 0.085, minSpeedShare: 0.4, rattlePerWeight: 6 };
+// radius: HALF's body for walls, hits and grabs, 0.35 of the drawn size (68 x 1.3 in draw-ink).
+export const PLAYER = { radius: 31, speed: 250, slowPerWeight: 0.085, minSpeedShare: 0.4, rattlePerWeight: 6 };
 export const UNDER_THE_BEAM = { reach: 52, multiplier: 2 };
 // With the whole floor in view the player sees every beam coming, so a beam that catches them
 // now takes 0.6-1.3 s to fill (was 0.2-0.5 s, shorter than a person's reaction): time to see the
@@ -46,10 +47,13 @@ export const UNDER_THE_BEAM = { reach: 52, multiplier: 2 };
 export const SUSPICION = { fill: 1.0, drain: 1.3, closeCall: 0.3 };
 // The response is called at 45 s: the last quarter of the minute is the full response, and the
 // call itself is a hard jump in the patrol speed so the last quarter is the tensest.
-const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 45, response: 0.45 };
-const CASH_ON_FLOOR = 5;
-const DUFFELS_ON_FLOOR = 2;
-const RESPAWN_SECONDS = 2.2;
+const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 45, response: 0.6 };
+// A calm floor: at most six pieces out at once (three cash, one duffel, two gold bags once the
+// vault opens; was up to ten). Taken loot comes back sooner, so the haul stays in its old range.
+const CASH_ON_FLOOR = 3;
+const DUFFELS_ON_FLOOR = 1;
+const GOLD_IN_VAULT = 2;
+const RESPAWN_SECONDS = 1.2;
 const GOLD_RESPAWN_SECONDS = 7;
 
 export const EV_SNATCH = 1;
@@ -306,7 +310,7 @@ function runDrill(run, dt, events) {
     d.open = true;
     d.openedAt = run.time;
     run.alarm += ALARM.vault;
-    for (let i = 0; i < VAULT_SPOTS.length; i += 1) placeLoot(run, 'gold');
+    for (let i = 0; i < GOLD_IN_VAULT; i += 1) placeLoot(run, 'gold');
     popup(run, VAULT_DOOR.x - 60, VAULT_DOOR.y - 110, 'VAULT OPEN!', 'risk');
     run.shake = 0.6;
     run.flash = 0.5;

@@ -148,23 +148,24 @@ export function duffelFromAbove(ctx, x, y, rot, w, h, contents = 'cash', open = 
 }
 
 /** Loot on the floor: a pile of banded stacks of notes (cash), or an open bag of bars (gold). */
-export function drawLootFromAbove(ctx, x, y, kind, s, t = 0) {
-  // A pool of the cash's own green glow under it, ringed, strong enough to pick out at the
-  // whole-floor view and at thumbnail size.
-  const g = ctx.createRadialGradient(x, y, 0, x, y, s * 2);
-  g.addColorStop(0, 'rgba(70,240,140,0.45)');
-  g.addColorStop(0.6, 'rgba(70,240,140,0.2)');
+export function drawLootFromAbove(ctx, x, y, kind, s, t = 0, near = false) {
+  // A small, quiet pool of the cash's own green glow under it; a thin ring only when HALF is
+  // close enough to go for it, so the floor stays calm and the player stays the first thing found.
+  const g = ctx.createRadialGradient(x, y, 0, x, y, s * 1.6);
+  g.addColorStop(0, 'rgba(70,240,140,0.32)');
+  g.addColorStop(0.6, 'rgba(70,240,140,0.12)');
   g.addColorStop(1, 'rgba(70,240,140,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(x, y, s * 2, 0, Math.PI * 2);
+  ctx.arc(x, y, s * 1.6, 0, Math.PI * 2);
   ctx.fill();
-  // Thinner and dimmer than HALF's ring, so the player stays the first thing found.
-  ctx.strokeStyle = 'rgba(150,255,190,0.5)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(x, y, s * 1.3, 0, Math.PI * 2);
-  ctx.stroke();
+  if (near) {
+    ctx.strokeStyle = 'rgba(150,255,190,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, s * 1.3, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   if (kind !== 'cash') {
     duffelFromAbove(ctx, x, y, 0.3, s * 1.7, s * 1.0, kind === 'gold' ? 'gold' : 'cash', true);
     return;

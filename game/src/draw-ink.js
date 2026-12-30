@@ -11,6 +11,12 @@ import { PATROL_STAGES, RUN_SECONDS, carrying, rankFor, rattleRadius, secondsLef
 
 const FONT = '"Arial Black", "Arial Bold", Impact, "Helvetica Neue", sans-serif';
 const TILE = 64;
+/**
+ * The cast's size on the whole-floor view: 1.3 times the size they were drawn at under the old
+ * close camera's sizes, so people read at a distance. HALF's hit radius (PLAYER.radius) grew by
+ * the same factor, and the patrol lines keep the larger guards clear of the walls.
+ */
+const CAST = 1.3;
 const STAGE_COLOR = { QUIET: '#ffd45e', SUSPICIOUS: '#ffab2e', ALARM: '#ff7a22', 'FULL RESPONSE': '#ff3b2a' };
 
 /** The hall's stone tiles, the bay's concrete with hazard paint, the vault's steel plate. */
@@ -181,6 +187,31 @@ function fitSize(size, room, extent) {
   return s;
 }
 
+/** A CSS filter that rings a drawn shape with `color`, `w` px thick (four hard drop shadows). */
+function inkOutline(color, w) {
+  return `drop-shadow(${w}px 0 0 ${color}) drop-shadow(-${w}px 0 0 ${color}) drop-shadow(0 ${w}px 0 ${color}) drop-shadow(0 -${w}px 0 ${color})`;
+}
+
+let spriteCanvas = null;
+/**
+ * Draw a figure of size `s` at (x, y) through `draw(ctx2)` onto a scratch sprite, then stamp the
+ * sprite on the floor through `filter`, so the outline rings the whole silhouette once (a filter
+ * on each stroke would outline every inner shape too).
+ */
+function withOutlineOn(ctx, x, y, s, filter, draw) {
+  const half = Math.ceil(s * 2);
+  if (!spriteCanvas) spriteCanvas = document.createElement('canvas');
+  spriteCanvas.width = half * 2;
+  spriteCanvas.height = half * 2;
+  const sc = spriteCanvas.getContext('2d');
+  sc.translate(half - x, half - y);
+  draw(sc);
+  ctx.save();
+  ctx.filter = filter;
+  ctx.drawImage(spriteCanvas, x - half, y - half);
+  ctx.restore();
+}
+
 function money(n) {
   return Math.round(n).toLocaleString('en-US');
 }
@@ -189,6 +220,7 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const dark = makeLayer(false);
   const lit = makeLayer(true);
+  const withOutline = (x, y, s, filter, draw) => withOutlineOn(ctx, x, y, s, filter, draw);
 
   /** One cone: where it may sweep (dashed), the lit wedge that catches, its ink edge. */
   function drawBeam(run, w, i, walls) {
@@ -273,11 +305,11 @@ export function createRenderer(canvas) {
     const waving = secondsLeft(run) <= 10;
     const crescent = waving ? { x: 214, y: 486 } : { x: 120, y: 176 };
     const full = run.drill.open ? { x: 1150, y: 330 } : { x: 1006, y: 346 };
-    inkShadow(crescent.x, crescent.y, 60);
-    inkShadow(full.x, full.y, 56);
-    if (waving) drawCrewFromAbove(ctx, crescent.x, crescent.y, 0, 62, { phase: 'crescent', moving: false, pose: 'wave', walk: t });
-    else drawCrewFromAbove(ctx, crescent.x, crescent.y, Math.PI / 2 + Math.sin(t * 0.7) * 0.4, 56, { phase: 'crescent', moving: false, pose: 'stand' });
-    drawCrewFromAbove(ctx, full.x, full.y, Math.PI / 2, 56, { phase: 'full', moving: run.drill.open, pose: 'reach', walk: t * 3 });
+    inkShadow(crescent.x, crescent.y, 60 * CAST);
+    inkShadow(full.x, full.y, 56 * CAST);
+    if (waving) drawCrewFromAbove(ctx, crescent.x, crescent.y, 0, 62 * CAST, { phase: 'crescent', moving: false, pose: 'wave', walk: t });
+    else drawCrewFromAbove(ctx, crescent.x, crescent.y, Math.PI / 2 + Math.sin(t * 0.7) * 0.4, 56 * CAST, { phase: 'crescent', moving: false, pose: 'stand' });
+    drawCrewFromAbove(ctx, full.x, full.y, Math.PI / 2, 56 * CAST, { phase: 'full', moving: run.drill.open, pose: 'reach', walk: t * 3 });
   }
 
   /** The cover's hard black shadow, thrown down-right from a figure onto the floor. */
@@ -294,7 +326,7 @@ export function createRenderer(canvas) {
    */
   function drawWorld(run, t) {
     // The view is clamped to the floor, so no ink shows past the building.
-    const { pull, zoom, cx, cy, fh } = cameraFor(run.player, secondsLeft(run));
+    const { zoom, cx, cy, fh } = cameraFor(run.player, secondsLeft(run));
     ctx.fillStyle = INK;
     ctx.fillRect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
     ctx.save();
@@ -335,7 +367,7 @@ export function createRenderer(canvas) {
     }
     for (const l of run.loot) {
       const bob = Math.sin(t * 3 + l.id) * 2;
-      drawLootFromAbove(ctx, l.x, l.y + bob * 0.3, l.kind, l.kind === 'cash' ? 31 : 34, t);
+      drawLootFromAbove(ctx, l.x, l.y + bob * 0.3, l.kind, l.kind === 'cash' ? 31 : 34, t, Math.hypot(l.x - run.player.x, l.y - run.player.y) < 170);
     }
     drawCrew(run, t);
     // HALF. The bags rattle: the noise ring is how far out a cone can catch them, labelled so it
@@ -350,24 +382,26 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
     // HALF is the brightest figure on the floor: a soft pool of pale light under the body.
-    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 128);
+    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 150);
     back.addColorStop(0, 'rgba(250,252,255,0.95)');
     back.addColorStop(0.5, 'rgba(232,242,255,0.6)');
     back.addColorStop(1, 'rgba(225,236,255,0)');
     ctx.fillStyle = back;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 128, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 150, 0, Math.PI * 2);
     ctx.fill();
     // A bold ring round HALF, ink outside white, the one hard outline of its kind on the floor.
     ctx.lineWidth = 9;
     ctx.strokeStyle = INK;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 60, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 60 * CAST, 0, Math.PI * 2);
     ctx.stroke();
     ctx.lineWidth = 4.5;
     ctx.strokeStyle = '#f4f8ff';
     ctx.stroke();
-    drawCrewFromAbove(ctx, p.x, p.y, p.facing, 68 + 12 * pull, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
+    // HALF as one bold shape: the pale mask and the pile inside a heavy ink outline, so they
+    // stand apart from the pool of light and from any cone behind them.
+    withOutline(p.x, p.y, 68 * CAST, inkOutline(INK, 4), (c) => drawCrewFromAbove(c, p.x, p.y, p.facing, 68 * CAST, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((cc) => cc.kind !== 'cash').map((cc) => cc.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true }));
     if (p.suspicion > 0) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 9;
@@ -385,8 +419,9 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = w.arrive;
       if (w.kind === 'camera') drawCamera(ctx, w.x, w.y, w.look, 40, t);
       else {
-        inkShadow(w.x, w.y, 64);
-        drawGuardFromAbove(ctx, w.x, w.y, w.heading, w.look, 64 + 12 * pull, { walk: w.step, alarm: run.patrol >= 1.55 });
+        inkShadow(w.x, w.y, 64 * CAST);
+        // A pale steel edge inside a clean ink outline: each guard reads as a person on the dark floor.
+        withOutline(w.x, w.y, 64 * CAST, `${inkOutline('#a9bbe0', 2.5)} ${inkOutline(INK, 2.5)}`, (c) => drawGuardFromAbove(c, w.x, w.y, w.heading, w.look, 64 * CAST, { walk: w.step, alarm: run.patrol >= 1.55 }));
       }
       ctx.restore();
     });
@@ -465,7 +500,8 @@ export function createRenderer(canvas) {
     // ALARM and up, red spills in at the edges; in the last ten seconds it throbs.
     const left = secondsLeft(run);
     if ((left <= 10 || run.patrol >= 1.55) && !run.over) {
-      const pulse = left <= 10 ? 0.35 + 0.25 * Math.sin(t * 10) : 0.2 + 0.06 * Math.sin(t * 5);
+      // Kept faint, so it never competes with the cones.
+      const pulse = left <= 10 ? 0.12 + 0.07 * Math.sin(t * 10) : 0.07 + 0.02 * Math.sin(t * 5);
       const v = ctx.createRadialGradient(640, 408, 340, 640, 408, 760);
       v.addColorStop(0, 'rgba(255,40,20,0)');
       v.addColorStop(1, `rgba(255,40,20,${pulse})`);
@@ -734,9 +770,15 @@ export function createRenderer(canvas) {
       outlinedText(ctx, value, x + 18, vy, vs, color, { width: 3 });
     };
     tile(612, 176, 640, 196, 'HAUL IN THE VAN', `$${money(run.banked)}`, GOLD, 120);
-    tile(612, 386, 312, 124, 'BEST', `$${money(Math.max(best, run.banked))}`, isNewBest ? '#7dffb0' : PAPER, 50);
-    tile(940, 386, 312, 124, 'STAGE REACHED', run.stageReached, STAGE_COLOR[run.stageReached], run.stageReached.length > 8 ? 31 : 50);
-    if (isNewBest) outlinedText(ctx, 'NEW BEST!', 904, 422, 22, '#7dffb0', { align: 'right', width: 7 });
+    // The stage tile is the wider of the two, so FULL RESPONSE has room: fitted with 32 px clear
+    // each side (it was 31 px across 312 with 18 px to spare).
+    tile(612, 386, 260, 124, 'BEST', `$${money(Math.max(best, run.banked))}`, isNewBest ? '#7dffb0' : PAPER, 50);
+    const stageSize = fitSize(50, 364 - 64, (s) => {
+      const m = measure(ctx, run.stageReached, s);
+      return m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 3;
+    });
+    tile(888, 386, 364, 124, 'STAGE REACHED', run.stageReached, STAGE_COLOR[run.stageReached], stageSize);
+    if (isNewBest) outlinedText(ctx, 'NEW BEST!', 852, 422, 22, '#7dffb0', { align: 'right', width: 7 });
     // The rank stamp.
     ctx.save();
     ctx.translate(932, 560);
