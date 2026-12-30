@@ -24,7 +24,7 @@ function playUntil(run, stop, greed = 3, limitSeconds = 60) {
 /** Is this frame the late, readable moment the play screenshot wants? */
 export function lateMoment(r) {
   const p = r.player;
-  if (r.over || r.patrol < 2 || secondsLeft(r) > 14 || secondsLeft(r) < 6 || p.weight < 3 || p.suspicion > 0.3) return false;
+  if (r.over || r.patrol < 2.002 || secondsLeft(r) > 14 || secondsLeft(r) < 6 || p.weight < 3 || p.suspicion > 0.3) return false;
   if (p.y < 240 || p.y > 600 || p.x < 420 || p.x > 900) return false;
   const cam = cameraFor(p, secondsLeft(r));
   const inView = (x, y, m) => Math.abs(x - cam.cx) < cam.vw / 2 - m && Math.abs(y - cam.cy) < cam.vh / 2 - m;

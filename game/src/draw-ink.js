@@ -3,7 +3,7 @@
 // PATROL xN.NN and its named stage) and the title and game-over screens.
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
 import { CONE, coneRange, conePolygon } from './guard-cones.js';
-import { drawCrewFromAbove, drawGuardFromAbove, drawLootFromAbove } from './people-topdown.js';
+import { CASH, drawCrewFromAbove, drawGuardFromAbove, drawLootFromAbove } from './people-topdown.js';
 import { drawArrestPhoto } from './cover-art.js';
 import { drawBlazeTitle } from './cover-blaze.js';
 import { DRILL, FIELD, GUARDS, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, cameraFor } from './bank-floor.js';
@@ -203,6 +203,22 @@ export function createRenderer(canvas) {
     g.addColorStop(1, swarm ? 'rgba(255,60,30,0.35)' : 'rgba(255,190,80,0.05)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+    // The cover's halftone screen inside the light: dots that grow toward the cone's far edge.
+    ctx.fillStyle = swarm ? 'rgba(150,30,10,0.28)' : 'rgba(150,90,10,0.24)';
+    const step = 14;
+    const x0 = Math.floor((w.x - range) / step) * step;
+    const y0 = Math.floor((w.y - range) / step) * step;
+    ctx.beginPath();
+    for (let gy = y0; gy <= w.y + range; gy += step) {
+      for (let gx = x0 + ((gy / step) % 2 ? step / 2 : 0); gx <= w.x + range; gx += step) {
+        const d = Math.hypot(gx - w.x, gy - w.y) / range;
+        if (d > 1 || d < 0.3) continue;
+        const r = 1 + 3.2 * (d - 0.3);
+        ctx.moveTo(gx + r, gy);
+        ctx.arc(gx, gy, r, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
     ctx.restore();
     polyPath(ctx, pts);
     ctx.strokeStyle = INK;
@@ -236,10 +252,22 @@ export function createRenderer(canvas) {
     drawVan(ctx, 26, VAN.y - 120, 190, 240, t, { hurry });
     // CRESCENT watching the bay door; in the getaway they come to the van's open doors and wave
     // HALF in. FULL works the drill (or loads the vault once it's open).
-    if (secondsLeft(run) <= 15) drawCrewFromAbove(ctx, 296, 470, 0, 44, { phase: 'crescent', moving: false, pose: 'wave', walk: t });
-    else drawCrewFromAbove(ctx, 250, 196, Math.PI / 2 + Math.sin(t * 0.7) * 0.4, 40, { phase: 'crescent', moving: false, pose: 'stand' });
-    const full = run.drill.open ? { x: 1150, y: 330 } : { x: 1006, y: 352 };
-    drawCrewFromAbove(ctx, full.x, full.y, Math.PI / 2, 40, { phase: 'full', moving: run.drill.open, pose: 'reach', walk: t * 3 });
+    const waving = secondsLeft(run) <= 15;
+    const crescent = waving ? { x: 300, y: 470 } : { x: 250, y: 196 };
+    const full = run.drill.open ? { x: 1150, y: 330 } : { x: 1006, y: 346 };
+    inkShadow(crescent.x, crescent.y, 60);
+    inkShadow(full.x, full.y, 56);
+    if (waving) drawCrewFromAbove(ctx, crescent.x, crescent.y, 0, 62, { phase: 'crescent', moving: false, pose: 'wave', walk: t });
+    else drawCrewFromAbove(ctx, crescent.x, crescent.y, Math.PI / 2 + Math.sin(t * 0.7) * 0.4, 56, { phase: 'crescent', moving: false, pose: 'stand' });
+    drawCrewFromAbove(ctx, full.x, full.y, Math.PI / 2, 56, { phase: 'full', moving: run.drill.open, pose: 'reach', walk: t * 3 });
+  }
+
+  /** The cover's hard black shadow, thrown down-right from a figure onto the floor. */
+  function inkShadow(x, y, s) {
+    ctx.fillStyle = 'rgba(8,10,16,0.62)';
+    ctx.beginPath();
+    ctx.ellipse(x + s * 0.32, y + s * 0.36, s * 0.5, s * 0.7, 0.5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   /**
@@ -281,7 +309,7 @@ export function createRenderer(canvas) {
     else if (!run.drill.open) outlinedText(ctx, `DRILL ${Math.floor(run.drill.progress * 100)}%`, DRILL.x, DRILL.y + 66, 18, PAPER, { align: 'center', width: 5 });
     for (const l of run.loot) {
       const bob = Math.sin(t * 3 + l.id) * 2;
-      drawLootFromAbove(ctx, l.x, l.y + bob * 0.3, l.kind, l.kind === 'cash' ? 22 : 26, t);
+      drawLootFromAbove(ctx, l.x, l.y + bob * 0.3, l.kind, l.kind === 'cash' ? 31 : 34, t);
     }
     drawCrew(run, t);
     // HALF. The bags rattle: the noise ring is how far out a cone can catch them, labelled so it
@@ -294,18 +322,17 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
       ctx.stroke();
-      outlinedText(ctx, 'BAG NOISE', p.x, p.y + gr + 12, 11, '#e6eefa', { align: 'center', width: 3.5 });
     }
-    // HALF is the brightest figure on the floor: a pale light edge just around the body.
-    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 66);
-    back.addColorStop(0, 'rgba(245,248,255,0.5)');
-    back.addColorStop(0.6, 'rgba(225,236,255,0.22)');
+    // HALF is the brightest figure on the floor: a soft pool of pale light under the body.
+    const back = ctx.createRadialGradient(p.x, p.y, 16, p.x, p.y, 96);
+    back.addColorStop(0, 'rgba(245,248,255,0.7)');
+    back.addColorStop(0.5, 'rgba(225,236,255,0.32)');
     back.addColorStop(1, 'rgba(225,236,255,0)');
     ctx.fillStyle = back;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 66, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 96, 0, Math.PI * 2);
     ctx.fill();
-    drawCrewFromAbove(ctx, p.x, p.y, p.facing, 48 + 10 * pull, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
+    drawCrewFromAbove(ctx, p.x, p.y, p.facing, 68 + 12 * pull, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
     if (p.suspicion > 0) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 9;
@@ -321,8 +348,11 @@ export function createRenderer(canvas) {
       if (!w.active) return;
       ctx.save();
       ctx.globalAlpha = w.arrive;
-      if (w.kind === 'camera') drawCamera(ctx, w.x, w.y, w.look, 34, t);
-      else drawGuardFromAbove(ctx, w.x, w.y, w.heading, w.look, 46 + 10 * pull, { walk: w.step, alarm: run.patrol >= 1.55 });
+      if (w.kind === 'camera') drawCamera(ctx, w.x, w.y, w.look, 40, t);
+      else {
+        inkShadow(w.x, w.y, 64);
+        drawGuardFromAbove(ctx, w.x, w.y, w.heading, w.look, 64 + 12 * pull, { walk: w.step, alarm: run.patrol >= 1.55 });
+      }
       ctx.restore();
     });
     // ALARM and up: red beacons turning in the hall's corners.
@@ -419,14 +449,14 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, VIEW.width, FIELD.top);
     ctx.fillStyle = AMBER;
     ctx.fillRect(0, FIELD.top - 6, VIEW.width, 6);
-    outlinedText(ctx, 'IN THE VAN', 24, 28, 20, AMBER, { width: 0.1 });
+    outlinedText(ctx, 'IN THE VAN', 24, 30, 26, AMBER, { width: 0.1 });
     outlinedText(ctx, `$${money(run.banked)}`, 20, 90, 66, GOLD, { width: 2, stroke: INK });
     const sack = carrying(run);
     ctx.font = `900 66px ${FONT}`;
     const bw = ctx.measureText(`$${money(run.banked)}`).width;
     if (sack > 0) {
-      outlinedText(ctx, `+$${money(sack)}`, 34 + bw, 62, 30, '#ffe9a8', { width: 0.1 });
-      outlinedText(ctx, 'IN THE BAGS', 34 + bw, 88, 18, AMBER, { width: 0.1 });
+      outlinedText(ctx, `+$${money(sack)}`, 34 + bw, 60, 34, '#52e08c', { width: 0.1 });
+      outlinedText(ctx, 'IN THE BAGS', 34 + bw, 92, 24, '#52e08c', { width: 0.1 });
     }
     // The 60-second clock.
     const left = secondsLeft(run);
@@ -442,7 +472,7 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, FIELD.top - 6, VIEW.width * (left / RUN_SECONDS), 6);
     // Patrol speed and stage.
     const col = STAGE_COLOR[run.stage];
-    outlinedText(ctx, 'PATROL SPEED', 792, 28, 20, AMBER, { width: 0.1 });
+    outlinedText(ctx, 'PATROL SPEED', 790, 30, 24, AMBER, { width: 0.1 });
     outlinedText(ctx, `x${run.patrol.toFixed(2)}`, 788, 90, 64, col, { width: 2 });
     const sx = 1004;
     ctx.fillStyle = col;
@@ -465,7 +495,6 @@ export function createRenderer(canvas) {
       ctx.arc(sx + 77 + i * 36, 89, 6, 0, Math.PI * 2);
       ctx.fill();
     });
-    if (best > 0) outlinedText(ctx, `BEST $${money(best)}`, 360, FIELD.top + 30, 20, 'rgba(255,214,94,0.85)', { width: 5 });
   }
 
   /** The title screen: the job's own floor and cones behind, HALF and a guard large, the title, the hook, one key. */
@@ -500,7 +529,35 @@ export function createRenderer(canvas) {
   }
 
   /** Game over: this run's story in big tiles over the frozen final moment. */
-  function drawGameOver(run, best, isNewBest, t) {
+  /** The haul coming down: green notes spilling from the top and fluttering to the floor. */
+  function fallingNotes(since) {
+    for (let i = 0; i < 26; i += 1) {
+      const seedX = (i * 397) % 1280;
+      const speed = 150 + ((i * 53) % 90);
+      const y = -60 + ((since * speed + i * 211) % 840);
+      const x = seedX + Math.sin(since * 2 + i) * 40;
+      // They fall in front of the photo and the margins, never across the score tiles.
+      if (x > 590 && x < 1270 && y > 160 && y < 700) continue;
+      if (x > 90 && x < 520 && y > 560 && y < 700) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(since * 3 + i * 1.7) * 1.2);
+      ctx.scale(1, Math.max(0.2, Math.abs(Math.cos(since * 4 + i))));
+      ctx.fillStyle = INK;
+      ctx.fillRect(-27, -13, 58, 30);
+      ctx.fillStyle = CASH;
+      ctx.fillRect(-29, -15, 58, 30);
+      ctx.fillStyle = '#f2fff6';
+      ctx.fillRect(-6, -15, 12, 30);
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Game over. `since` is the seconds since the run ended: the notes keep falling and the
+   * camera's flash goes off again every few seconds.
+   */
+  function drawGameOver(run, best, isNewBest, t, since = 1) {
     drawWorld(run, t);
     ctx.fillStyle = 'rgba(16,9,4,0.8)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -541,6 +598,26 @@ export function createRenderer(canvas) {
     drawArrestPhoto(ctx, fx - 50, 452, 1.1, caught);
     ctx.restore();
     drawArrestPhoto(ctx, fx, 440, 1.1, caught);
+    // The flash going off: a white pop over the photo, then a fast fade; again every 2.4 s.
+    const pop = Math.max(0, 1 - (since % 2.4) / 0.35);
+    if (pop > 0) {
+      ctx.fillStyle = `rgba(255,255,248,${pop * 0.5})`;
+      ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
+    }
+    ctx.restore();
+    // The flashgun itself, top right of the photo, its star bigger while it fires.
+    const star = 26 + 60 * pop;
+    ctx.save();
+    ctx.translate(photo.x + photo.w - 54, photo.y + 54);
+    ctx.fillStyle = `rgba(255,255,240,${0.6 + 0.4 * pop})`;
+    ctx.beginPath();
+    for (let k = 0; k < 16; k += 1) {
+      const r = k % 2 ? star * 0.3 : star;
+      const a = (Math.PI * k) / 8;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 12;
@@ -591,6 +668,7 @@ export function createRenderer(canvas) {
     outlinedText(ctx, `RANK: ${rankFor(run.banked)}`, 0, 13, 40, '#ff6a4a', { align: 'center', width: 8 });
     ctx.restore();
     keyButton(932, 650, 'SPACE: NEXT JOB', t);
+    fallingNotes(since);
   }
 
   return { ctx, drawWorld, drawHud, drawTitle, drawGameOver };

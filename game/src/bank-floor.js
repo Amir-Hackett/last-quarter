@@ -6,7 +6,7 @@
 export const VIEW = { width: 1280, height: 720 };
 export const FIELD = { left: 0, top: 104, right: 1280, bottom: 720 };
 /** The follow camera: close in play, pulled back for the last 15 s so the route home shows. */
-export const CAMERA = { zoom: 1.9, getawayZoom: 1.38, pullFrom: 16, pullSeconds: 2, leanX: 650 };
+export const CAMERA = { zoom: 2.0, getawayZoom: 1.55, pullFrom: 16, pullSeconds: 2, leanX: 430, lean: 0.65 };
 
 /** Where the camera looks and how close, for a run at its current moment (shared by the renderer and the screenshot picker). */
 export function cameraFor(player, left) {
@@ -15,7 +15,7 @@ export function cameraFor(player, left) {
   const fh = VIEW.height - FIELD.top;
   const vw = VIEW.width / zoom;
   const vh = fh / zoom;
-  const aimX = player.x * (1 - 0.5 * pull) + CAMERA.leanX * 0.5 * pull;
+  const aimX = player.x * (1 - CAMERA.lean * pull) + CAMERA.leanX * CAMERA.lean * pull;
   const cx = Math.max(vw / 2 - 90, Math.min(VIEW.width - vw / 2 + 90, aimX));
   const cy = Math.max(FIELD.top + vh / 2 - 70, Math.min(VIEW.height - vh / 2 + 70, player.y));
   return { pull, zoom, cx, cy, vw, vh, fh };

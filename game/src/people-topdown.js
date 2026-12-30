@@ -5,6 +5,9 @@
 
 const INK = '#0b0807';
 const AMBER = '#f5a623';
+/** Cash is the one green thing in the game: stacks on the floor and the notes in HALF's bags. */
+export const CASH = '#52e08c';
+const CASH_BAND = '#f2fff6';
 
 function ell(ctx, x, y, rx, ry, rot) {
   ctx.beginPath();
@@ -98,7 +101,7 @@ function plateFromAbove(ctx, x, y, f, s, phase) {
 }
 
 /** A duffel strapped on the back, from above: canvas, the open mouth, banded notes (or bars). */
-export function duffelFromAbove(ctx, x, y, rot, w, h, contents = 'cash', open = true) {
+export function duffelFromAbove(ctx, x, y, rot, w, h, contents = 'cash', open = true, tone = '#8c7650') {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
@@ -106,7 +109,7 @@ export function duffelFromAbove(ctx, x, y, rot, w, h, contents = 'cash', open = 
     ctx.beginPath();
     ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.42);
   };
-  shaded(ctx, body, '#8c7650', -Math.PI / 2, 0, 0, Math.max(2.5, h * 0.09), 0.45);
+  shaded(ctx, body, tone, -Math.PI / 2, 0, 0, Math.max(2.5, h * 0.09), 0.45);
   // Handles and end caps.
   ctx.strokeStyle = INK;
   ctx.lineWidth = Math.max(1.5, h * 0.06);
@@ -123,13 +126,13 @@ export function duffelFromAbove(ctx, x, y, rot, w, h, contents = 'cash', open = 
     ctx.fill();
     for (const k of [-0.16, 0, 0.16]) {
       const bx = w * k;
-      ctx.fillStyle = contents === 'gold' ? '#f2c14e' : '#cdbb7e';
+      ctx.fillStyle = contents === 'gold' ? '#f2c14e' : CASH;
       ctx.fillRect(bx - w * 0.07, -h * 0.17, w * 0.14, h * 0.3);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.2;
       ctx.strokeRect(bx - w * 0.07, -h * 0.17, w * 0.14, h * 0.3);
       if (contents !== 'gold') {
-        ctx.fillStyle = AMBER;
+        ctx.fillStyle = CASH_BAND;
         ctx.fillRect(bx - w * 0.07, -h * 0.04, w * 0.14, h * 0.07);
       }
     }
@@ -146,13 +149,13 @@ export function duffelFromAbove(ctx, x, y, rot, w, h, contents = 'cash', open = 
 
 /** Loot on the floor: a pile of banded stacks of notes (cash), or an open bag of bars (gold). */
 export function drawLootFromAbove(ctx, x, y, kind, s, t = 0) {
-  // An amber pool of light under it.
-  const g = ctx.createRadialGradient(x, y, 0, x, y, s * 1.5);
-  g.addColorStop(0, 'rgba(245,166,35,0.35)');
-  g.addColorStop(1, 'rgba(245,166,35,0)');
+  // A pool of the cash's own green glow under it.
+  const g = ctx.createRadialGradient(x, y, 0, x, y, s * 1.6);
+  g.addColorStop(0, 'rgba(70,240,140,0.4)');
+  g.addColorStop(1, 'rgba(70,240,140,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(x, y, s * 1.5, 0, Math.PI * 2);
+  ctx.arc(x, y, s * 1.6, 0, Math.PI * 2);
   ctx.fill();
   if (kind !== 'cash') {
     duffelFromAbove(ctx, x, y, 0.3, s * 1.7, s * 1.0, kind === 'gold' ? 'gold' : 'cash', true);
@@ -167,12 +170,12 @@ export function drawLootFromAbove(ctx, x, y, kind, s, t = 0) {
     const h = s * 0.5;
     ctx.fillStyle = '#0b0807';
     ctx.fillRect(-w / 2 + 2, -h / 2 + 3, w, h);
-    ctx.fillStyle = '#b9ad79';
+    ctx.fillStyle = CASH;
     ctx.fillRect(-w / 2, -h / 2, w, h);
     // Shadow half, then the band.
-    ctx.fillStyle = 'rgba(20,14,8,0.35)';
+    ctx.fillStyle = 'rgba(10,40,20,0.3)';
     ctx.fillRect(-w / 2, 0, w, h / 2);
-    ctx.fillStyle = AMBER;
+    ctx.fillStyle = CASH_BAND;
     ctx.fillRect(-w * 0.09, -h / 2, w * 0.18, h);
     ctx.strokeStyle = INK;
     ctx.lineWidth = Math.max(1.5, s * 0.06);
@@ -192,6 +195,8 @@ export function drawLootFromAbove(ctx, x, y, kind, s, t = 0) {
  */
 export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
   const { walk = 0, moving = true, bags = 0, phase = 'half', bagKinds = [], pose = 'walk', rim = false } = opts;
+  // HALF's bags are bleached canvas, every one gaping with cash; anyone else's are dull and shut.
+  const bagTone = rim ? '#e7d6a6' : '#8c7650';
   const fx = Math.cos(f);
   const fy = Math.sin(f);
   const px = -fy;
@@ -201,14 +206,15 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
   if (bags > 0) {
     const n = Math.min(3, Math.ceil(bags / 2.4));
     for (let i = n - 1; i >= 0; i -= 1) {
-      const w = s * (1.0 + Math.min(4, bags) * 0.07);
-      const h = s * (0.52 + Math.min(4, bags) * 0.04);
-      const back = s * (0.48 + i * 0.3);
-      duffelFromAbove(ctx, x - fx * back + px * s * (i % 2 ? 0.12 : -0.06), y - fy * back + py * s * (i % 2 ? 0.12 : -0.06), f + Math.PI / 2, w, h, bagKinds[i] ?? 'cash', i === 0);
+      const w = s * (0.86 + Math.min(4, bags) * 0.05);
+      const h = s * (0.46 + Math.min(4, bags) * 0.03);
+      const back = s * (0.46 + i * 0.26);
+      duffelFromAbove(ctx, x - fx * back + px * s * (i % 2 ? 0.12 : -0.06), y - fy * back + py * s * (i % 2 ? 0.12 : -0.06), f + Math.PI / 2, w, h, bagKinds[i] ?? 'cash', rim || i === 0, bagTone);
     }
   }
   // Shoulders and jacket: near-black work jacket, so the plate is the brightest thing on the body.
-  shaded(ctx, () => ell(ctx, x, y, s * 0.34, s * 0.64, f), '#3a312a', f, x, y, Math.max(2.5, s * 0.08));
+  // The player wears a pale steel-blue jacket instead: the lightest body on the floor.
+  shaded(ctx, () => ell(ctx, x, y, s * 0.34, s * 0.64, f), rim ? '#9db4dc' : '#3a312a', f, x, y, Math.max(2.5, s * 0.08));
   // Arms over the jacket: from the shoulder point, forward and out, gloves clear of the body.
   for (const side of [-1, 1]) {
     const swing = pose === 'walk' && moving ? Math.sin(walk * 2 + (side > 0 ? 0 : Math.PI)) * s * 0.3 : pose === 'reach' ? s * 0.4 : 0;
@@ -221,7 +227,7 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
       arm(ctx, sx, sy, sx + px * s * 0.8 + fx * sweep, sy + py * s * 0.8 + fy * sweep, s, '#6b5a48', '#111');
       continue;
     }
-    arm(ctx, sx, sy, sx + fx * reach + px * side * s * 0.12, sy + fy * reach + py * side * s * 0.12, s, '#6b5a48', '#111');
+    arm(ctx, sx, sy, sx + fx * reach + px * side * s * 0.12, sy + fy * reach + py * side * s * 0.12, s, rim ? '#b4c6e6' : '#6b5a48', '#111');
   }
   // Webbing: a strap from each shoulder to the bag.
   ctx.strokeStyle = '#1a1511';
@@ -235,16 +241,16 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
   // Hood, then the plate at its front.
   const hx = x + fx * s * 0.05;
   const hy = y + fy * s * 0.05;
-  shaded(ctx, () => ell(ctx, hx, hy, s * 0.27, s * 0.25, f), '#2f2823', f, hx, hy, Math.max(2, s * 0.06));
+  shaded(ctx, () => ell(ctx, hx, hy, s * 0.27, s * 0.25, f), rim ? '#5d77a6' : '#2f2823', f, hx, hy, Math.max(2, s * 0.06));
   // The player's head is tipped back, the plate turned up to the camera: the brightest mark on
   // the floor. Everyone else's plate is seen edge-on at the front of the hood.
-  if (rim) plateFromAbove(ctx, hx + fx * s * 0.1, hy + fy * s * 0.1, f, s * 1.55, phase);
+  if (rim) plateFromAbove(ctx, hx + fx * s * 0.08, hy + fy * s * 0.08, f, s * 1.95, phase);
   else plateFromAbove(ctx, hx + fx * s * 0.22, hy + fy * s * 0.22, f, s * 1.15, phase);
   // Rim light on the leading shoulder edge (for the player: a hard rim right round the shoulders).
   ctx.strokeStyle = rim ? '#f4f8ff' : AMBER;
   ctx.lineWidth = Math.max(1.5, s * (rim ? 0.06 : 0.045));
   ctx.beginPath();
-  if (rim) ctx.ellipse(x, y, s * 0.31, s * 0.61, f, -2.2, 2.2);
+  if (rim) ctx.ellipse(x, y, s * 0.36, s * 0.67, f, 0, Math.PI * 2);
   else ctx.ellipse(x, y, s * 0.31, s * 0.6, f, -0.9, 0.9);
   ctx.stroke();
 }
@@ -281,11 +287,11 @@ export function drawGuardFromAbove(ctx, x, y, heading, look, s, opts = {}) {
   ctx.arc(s * 0.36, 0, s * 0.09, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  // Shoulders: a uniform jacket, amber epaulettes (red under the alarm).
+  // Shoulders: a dark-blue uniform, red epaulettes (brighter, bigger under the alarm).
   shaded(ctx, () => ell(ctx, x, y, s * 0.34, s * 0.66, heading), '#2c3858', heading, x, y, Math.max(2.5, s * 0.08));
   for (const side of [-1, 1]) {
-    ctx.fillStyle = alarm ? '#ff3b2a' : AMBER;
-    ell(ctx, x + px * side * s * 0.46, y + py * side * s * 0.46, s * 0.1, s * 0.07, heading);
+    ctx.fillStyle = alarm ? '#ff3b2a' : '#d8322a';
+    ell(ctx, x + px * side * s * 0.46, y + py * side * s * 0.46, s * (alarm ? 0.13 : 0.11), s * 0.08, heading);
     ctx.fill();
   }
   // The cap: crown, badge, and the peak toward the look.

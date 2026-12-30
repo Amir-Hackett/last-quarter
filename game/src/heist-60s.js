@@ -107,7 +107,7 @@ function runGame() {
     else if (game.screen === 'play') {
       renderer.drawWorld(game.run, clock);
       renderer.drawHud(game.run, game.best, clock);
-    } else renderer.drawGameOver(game.run, game.best, game.newBest, clock);
+    } else renderer.drawGameOver(game.run, game.best, game.newBest, clock, clock - game.overAt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -122,7 +122,7 @@ function runShot(name) {
     else if (scene.screen === 'play') {
       renderer.drawWorld(scene.run, scene.t);
       renderer.drawHud(scene.run, scene.best, scene.t);
-    } else renderer.drawGameOver(scene.run, scene.best, scene.run.banked > scene.best, scene.t);
+    } else renderer.drawGameOver(scene.run, scene.best, scene.run.banked > scene.best, scene.t, 2.6);
   };
   paint();
   requestAnimationFrame(() => {
