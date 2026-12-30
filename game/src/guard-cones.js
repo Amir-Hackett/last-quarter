@@ -1,12 +1,34 @@
-// Warden beams: one geometry for drawing and for catching. A beam is a wedge from the warden's
-// eyes, `range` long and 2 x `halfAngle` wide, cut short by any wax pillar in the way. The renderer
-// fills exactly conePolygon(); the run asks coneSees(), which uses the same range, angle and walls.
+// Guard torch and camera cones: one geometry for drawing and for catching. A cone is a wedge from
+// the guard's torch (or the camera lens), `range` long and 2 x `halfAngle` wide, cut short by any
+// wall in the way. The renderer fills exactly conePolygon(); the run asks coneSees(), which uses
+// the same range, angle and walls.
 
-export const CONE = { range: 236, halfAngle: 0.43, stirRange: 1.18 };
+export const CONE = { range: 196, torchRange: 254, cameraRange: 236, halfAngle: 0.42 };
 
-/** The beam's length for this warden at this patrol speed (it lengthens from STIR on). */
-export function coneRange(patrol) {
-  return patrol >= 1.55 ? CONE.range * CONE.stirRange : CONE.range;
+/** The cone's length: cameras see far; guards' torches come on at SUSPICIOUS (patrol x1.25). */
+export function coneRange(patrol, kind = 'patrol') {
+  if (kind === 'camera') return CONE.cameraRange;
+  return patrol >= 1.25 ? CONE.torchRange : CONE.range;
+}
+
+/** Ray distance into an axis-aligned rectangle (slab method), or Infinity. */
+function rayToRect(ox, oy, dx, dy, r) {
+  if (ox > r.x && ox < r.x + r.w && oy > r.y && oy < r.y + r.h) return 0;
+  let tmin = -Infinity;
+  let tmax = Infinity;
+  for (const [o, d, lo, hi] of [[ox, dx, r.x, r.x + r.w], [oy, dy, r.y, r.y + r.h]]) {
+    if (Math.abs(d) < 1e-9) {
+      if (o < lo || o > hi) return Infinity;
+    } else {
+      let t1 = (lo - o) / d;
+      let t2 = (hi - o) / d;
+      if (t1 > t2) [t1, t2] = [t2, t1];
+      tmin = Math.max(tmin, t1);
+      tmax = Math.min(tmax, t2);
+    }
+  }
+  if (tmax < Math.max(0, tmin)) return Infinity;
+  return Math.max(0, tmin);
 }
 
 function wrapAngle(a) {
@@ -15,10 +37,15 @@ function wrapAngle(a) {
   return a;
 }
 
-/** Distance along the ray (ox,oy)+t(dx,dy) to the first pillar it enters, or Infinity. (dx,dy) is a unit vector. */
+/** Distance along the ray (ox,oy)+t(dx,dy) to the first wall it enters, or Infinity. (dx,dy) is a unit vector. */
 export function rayToWall(ox, oy, dx, dy, walls) {
   let best = Infinity;
   for (const w of walls) {
+    if (w.w !== undefined) {
+      const t = rayToRect(ox, oy, dx, dy, w);
+      if (t < best) best = t;
+      continue;
+    }
     const fx = ox - w.x;
     const fy = oy - w.y;
     const b = fx * dx + fy * dy;
@@ -32,7 +59,7 @@ export function rayToWall(ox, oy, dx, dy, walls) {
   return best;
 }
 
-/** True when a pillar stands between (ax,ay) and (bx,by). */
+/** True when a wall stands between (ax,ay) and (bx,by). */
 export function wallBlocks(ax, ay, bx, by, walls) {
   const dx = bx - ax;
   const dy = by - ay;
@@ -42,8 +69,8 @@ export function wallBlocks(ax, ay, bx, by, walls) {
 }
 
 /**
- * Does this warden's beam catch a body of radius `pr` at (px,py)? True when the circle reaches into
- * the wedge (within range, within the angle) and no pillar hides its centre from the warden's eyes.
+ * Does this cone catch a body of radius `pr` at (px,py)? True when the circle reaches into the
+ * wedge (within range, within the angle) and no wall hides its centre from the torch or lens.
  */
 export function coneSees(guard, range, px, py, pr, walls) {
   const dx = px - guard.x;
@@ -58,7 +85,7 @@ export function coneSees(guard, range, px, py, pr, walls) {
   return !wallBlocks(guard.x, guard.y, px, py, walls);
 }
 
-/** The beam as the polygon the renderer fills: the warden's eyes, then `rays` + 1 points along its far edge. */
+/** The cone as the polygon the renderer fills: the torch, then `rays` + 1 points along its far edge. */
 export function conePolygon(guard, range, walls, rays = 36) {
   const points = [guard.x, guard.y];
   for (let i = 0; i <= rays; i += 1) {

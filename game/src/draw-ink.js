@@ -1,36 +1,67 @@
-// The comic-ink renderer: the dark comb lit only where warden beams fall, the cast on top, then the
-// HUD (BANKED, the 60-second clock, PATROL xN.NN and its stage) and the title and game-over screens.
-import { AMBER, GOLD, INK, PAPER, RED, drawAnt, drawBee, drawComb, drawCrewAnt, drawDrop, drawEyes, drawJellyCell } from './ink-characters.js';
+// The comic-ink renderer: the depository floor dark at night, lit amber only where torch and
+// camera cones fall, the crew and guards on top, then the HUD (IN THE VAN, the 60-second clock,
+// PATROL xN.NN and its named stage) and the title and game-over screens.
+import { AMBER, GOLD, INK, PAPER, RED, inked, drawCamera, drawCash, drawDrill, drawDuffel, drawGuard, drawMask, drawRobber, drawVan, drawVaultDoor } from './ink-crew.js';
 import { CONE, coneRange, conePolygon } from './guard-cones.js';
-import { EXIT, FIELD, VIEW, WARDENS, WAX_PILLARS } from './hive-map.js';
-import { PATROL_STAGES, RUN_SECONDS, carrying, glowRadius, rankFor, secondsLeft } from './stealth-run.js';
+import { DRILL, FIELD, GUARDS, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS } from './bank-floor.js';
+import { PATROL_STAGES, RUN_SECONDS, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
 const FONT = '"Arial Black", "Arial Bold", Impact, "Helvetica Neue", sans-serif';
-const HEX = 30;
-const STAGE_COLOR = { HUM: '#ffd45e', BUZZ: '#ffab2e', STIR: '#ff7a22', SWARM: '#ff3b2a' };
+const TILE = 64;
+/** The play camera's zoom: close enough that HALF, the guards and the bags read at thumbnail size. */
+const ZOOM = 1.45;
+const STAGE_COLOR = { QUIET: '#ffd45e', SUSPICIOUS: '#ffab2e', ALARM: '#ff7a22', 'FULL RESPONSE': '#ff3b2a' };
 
-function hexGrid(ctx, w, h, fill, line, lineWidth) {
-  ctx.fillStyle = fill;
-  ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = line;
-  ctx.lineWidth = lineWidth;
-  const dx = HEX * 1.5;
-  const dy = HEX * Math.sqrt(3);
-  for (let col = -1; col * dx < w + dx; col += 1) {
-    for (let row = -1; row * dy < h + dy; row += 1) {
-      const cx = col * dx;
-      const cy = row * dy + (col % 2 ? dy / 2 : 0);
-      ctx.beginPath();
-      for (let i = 0; i < 6; i += 1) {
-        const a = (Math.PI / 3) * i;
-        const px = cx + Math.cos(a) * (HEX - 2);
-        const py = cy + Math.sin(a) * (HEX - 2);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.stroke();
+/** The hall's stone tiles, the bay's concrete with hazard paint, the vault's steel plate. */
+function floorTiles(ctx, w, h, lit) {
+  const a = lit ? '#eaa947' : '#2a211a';
+  const b = lit ? '#d99434' : '#221a14';
+  for (let y = 0; y < h; y += TILE) {
+    for (let x = 0; x < w; x += TILE) {
+      ctx.fillStyle = ((x + y) / TILE) % 2 ? a : b;
+      ctx.fillRect(x, y, TILE, TILE);
     }
+  }
+  ctx.strokeStyle = lit ? 'rgba(120,60,10,0.45)' : 'rgba(0,0,0,0.5)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x <= w; x += TILE) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= h; y += TILE) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  // The loading bay: concrete, with hazard stripes along the shutter line.
+  ctx.fillStyle = lit ? '#c9b08a' : '#1c1d21';
+  ctx.fillRect(0, FIELD.top, SHUTTER.x, h - FIELD.top);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(SHUTTER.x - 34, SHUTTER.top, 34, SHUTTER.bottom - SHUTTER.top);
+  ctx.clip();
+  for (let y = SHUTTER.top - 40; y < SHUTTER.bottom; y += 28) {
+    ctx.fillStyle = lit ? '#ffcf3a' : '#7a6420';
+    ctx.beginPath();
+    ctx.moveTo(SHUTTER.x - 34, y);
+    ctx.lineTo(SHUTTER.x, y + 14);
+    ctx.lineTo(SHUTTER.x, y + 28);
+    ctx.lineTo(SHUTTER.x - 34, y + 14);
+    ctx.fill();
+  }
+  ctx.restore();
+  // The vault's floor: steel plate.
+  ctx.fillStyle = lit ? '#b9b2a4' : '#1a1c20';
+  ctx.fillRect(1110, FIELD.top, w - 1110, h - FIELD.top);
+  ctx.strokeStyle = lit ? 'rgba(60,50,40,0.4)' : 'rgba(255,255,255,0.05)';
+  for (let y = FIELD.top; y < h; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(1110, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
   }
 }
 
@@ -45,60 +76,27 @@ function halftone(ctx, w, h, color, step, size) {
   }
 }
 
-function pillar(ctx, w, lit) {
-  ctx.beginPath();
-  for (let i = 0; i < 6; i += 1) {
-    const a = Math.PI / 6 + (Math.PI / 3) * i;
-    const px = w.x + Math.cos(a) * w.r * 1.08;
-    const py = w.y + Math.sin(a) * w.r * 1.08;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-  ctx.fillStyle = lit ? '#c27a26' : '#6a3e15';
-  ctx.fill();
+/** A wall block: heavy ink, a lit top edge; the teller counter gets a wooden top. */
+function wallBlock(ctx, w, lit) {
+  const counter = w.h === 40 && w.w > 300;
+  ctx.fillStyle = counter ? (lit ? '#9a5a26' : '#3e2414') : lit ? '#6b5a4a' : '#0e0c0b';
+  ctx.fillRect(w.x, w.y, w.w, w.h);
+  ctx.fillStyle = counter ? (lit ? '#d8904a' : '#5a3620') : lit ? '#a8927a' : '#2c2622';
+  ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(10, w.h - 8));
   ctx.strokeStyle = INK;
   ctx.lineWidth = 6;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(w.x - w.r * 0.08, w.y - w.r * 0.1, w.r * 0.72, 0, Math.PI * 2);
-  ctx.fillStyle = lit ? '#f0b54e' : '#8d561d';
-  ctx.fill();
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(w.x - w.r * 0.3, w.y - w.r * 0.32, w.r * 0.2, Math.PI * 1.1, Math.PI * 1.7);
-  ctx.strokeStyle = lit ? '#fff0c0' : '#b07a35';
-  ctx.lineWidth = 5;
-  ctx.stroke();
-}
-
-function crack(ctx) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(0, EXIT.y - 120);
-  ctx.lineTo(34, EXIT.y - 84);
-  ctx.lineTo(20, EXIT.y - 40);
-  ctx.lineTo(46, EXIT.y + 6);
-  ctx.lineTo(24, EXIT.y + 52);
-  ctx.lineTo(40, EXIT.y + 96);
-  ctx.lineTo(0, EXIT.y + 130);
-  ctx.closePath();
-  const g = ctx.createLinearGradient(0, 0, 50, 0);
-  g.addColorStop(0, '#0b1430');
-  g.addColorStop(1, '#1d2c5c');
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 7;
-  ctx.stroke();
-  ctx.fillStyle = '#dfe8ff';
-  for (const [sx, sy] of [[10, -70], [22, 10], [12, 70], [8, -20]]) {
-    ctx.beginPath();
-    ctx.arc(sx, EXIT.y + sy, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.strokeRect(w.x, w.y, w.w, w.h);
+  if (counter) {
+    // Teller windows along the counter.
+    ctx.strokeStyle = lit ? 'rgba(255,240,200,0.7)' : 'rgba(200,220,255,0.25)';
+    ctx.lineWidth = 3;
+    for (let x = w.x + 60; x < w.x + w.w - 20; x += 80) {
+      ctx.beginPath();
+      ctx.moveTo(x, w.y + 6);
+      ctx.lineTo(x, w.y + w.h - 6);
+      ctx.stroke();
+    }
   }
-  ctx.restore();
 }
 
 function makeLayer(lit) {
@@ -106,14 +104,14 @@ function makeLayer(lit) {
   c.width = VIEW.width;
   c.height = VIEW.height;
   const ctx = c.getContext('2d');
-  if (lit) hexGrid(ctx, c.width, c.height, '#f4b13a', '#c47a1c', 4);
-  else {
-    hexGrid(ctx, c.width, c.height, '#33200f', '#1c1108', 4);
-    halftone(ctx, c.width, c.height, 'rgba(0,0,0,0.28)', 9, 2.1);
-  }
-  if (lit) halftone(ctx, c.width, c.height, 'rgba(255,248,215,0.22)', 11, 2.4);
-  crack(ctx);
-  for (const w of WAX_PILLARS) pillar(ctx, w, lit);
+  floorTiles(ctx, c.width, c.height, lit);
+  halftone(ctx, c.width, c.height, lit ? 'rgba(255,248,215,0.2)' : 'rgba(0,0,0,0.3)', lit ? 11 : 9, lit ? 2.4 : 2.1);
+  for (const w of WALLS) wallBlock(ctx, w, lit);
+  // The loading bay's outer wall, night sky through the roller door.
+  ctx.fillStyle = '#0b1430';
+  ctx.fillRect(0, FIELD.top, 14, VIEW.height - FIELD.top);
+  ctx.fillStyle = INK;
+  ctx.fillRect(14, FIELD.top, 6, VIEW.height - FIELD.top);
   return c;
 }
 
@@ -144,33 +142,14 @@ function outlinedText(ctx, text, x, y, size, fill, opts = {}) {
   ctx.fillText(text, x, y);
 }
 
-/** A drip of honey hanging from the title's letters. */
-function drip(ctx, x, y, len) {
-  ctx.beginPath();
-  ctx.moveTo(x - 11, y - 14);
-  ctx.lineTo(x - 8, y + len - 10);
-  ctx.arc(x, y + len - 6, 10, Math.PI, 0, true);
-  ctx.lineTo(x + 8, y - 14);
-  ctx.closePath();
-  ctx.fillStyle = '#f39a16';
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 7;
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(255,248,210,0.85)';
-  ctx.beginPath();
-  ctx.ellipse(x - 3, y + len - 9, 2.5, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
-
 function money(n) {
   return Math.round(n).toLocaleString('en-US');
 }
 
-function beeMood(run, i) {
+function guardMood(run, i) {
   if (run.player.seenBy === i) return 'angry';
-  if (run.stage === 'SWARM') return 'angry';
-  if (run.stage === 'HUM') return 'sleepy';
+  if (run.stage === 'FULL RESPONSE' || run.stage === 'ALARM') return 'angry';
+  if (run.stage === 'QUIET') return 'calm';
   return 'alert';
 }
 
@@ -179,15 +158,16 @@ export function createRenderer(canvas) {
   const dark = makeLayer(false);
   const lit = makeLayer(true);
 
-  /** One warden's beam: where it may sweep (dashed), the lit wedge that catches, its ink edge. */
-  function drawBeam(run, w, i, range) {
-    const def = WARDENS[i];
-    const swarm = run.stage === 'SWARM';
+  /** One cone: where it may sweep (dashed), the lit wedge that catches, its ink edge. */
+  function drawBeam(run, w, i, walls) {
+    const def = GUARDS[i];
+    const range = coneRange(run.patrol, w.kind);
+    const swarm = run.stage === 'FULL RESPONSE' || run.stage === 'ALARM';
     ctx.save();
     ctx.globalAlpha = w.arrive;
-    // Where the beam is about to sweep: the whole arc it swings through.
-    const span = def.kind === 'sentry' ? 0.9 : def.amp + CONE.halfAngle;
-    const centre = def.kind === 'sentry' ? w.look + 0.45 : w.heading;
+    // Where the cone is about to sweep: the whole arc it swings through.
+    const span = def.amp + CONE.halfAngle;
+    const centre = def.kind === 'camera' ? def.base : w.heading;
     ctx.setLineDash([10, 12]);
     ctx.strokeStyle = swarm ? 'rgba(255,120,90,0.55)' : 'rgba(255,220,140,0.45)';
     ctx.lineWidth = 3;
@@ -195,11 +175,12 @@ export function createRenderer(canvas) {
     ctx.arc(w.x, w.y, range, centre - span, centre + span);
     ctx.stroke();
     ctx.setLineDash([]);
-    const pts = conePolygon(w, range, WAX_PILLARS);
+    const pts = conePolygon(w, range, walls);
     ctx.save();
     polyPath(ctx, pts);
     ctx.clip();
     ctx.drawImage(lit, 0, 0);
+    drawDynamic(run, true);
     const g = ctx.createRadialGradient(w.x, w.y, 10, w.x, w.y, range);
     g.addColorStop(0, swarm ? 'rgba(255,240,200,0.7)' : 'rgba(255,250,225,0.75)');
     g.addColorStop(0.6, swarm ? 'rgba(255,110,60,0.22)' : 'rgba(255,215,120,0.15)');
@@ -218,60 +199,93 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function drawCrew(run, t) {
-    const cheer = run && run.player.carry.length > 0 ? Math.sin(t * 9) : Math.sin(t * 2);
-    drawCrewAnt(ctx, 52, EXIT.y - 92, 22, { bandana: '#3d7bd9', mood: 'sly', wave: cheer, look: 0 });
-    drawCrewAnt(ctx, 40, EXIT.y + 96, 20, { bandana: '#2fa36b', mood: 'sly', wave: -cheer, look: 0 });
-    outlinedText(ctx, 'CREW', 70, EXIT.y + 150, 18, PAPER, { align: 'center', width: 6 });
+  /** What changes on the floor during a run: the shutter coming down, the vault door, its drill. */
+  function drawDynamic(run, litPass) {
+    const c = shutterClosed(run.time);
+    if (c > 0) {
+      const half = ((SHUTTER.bottom - SHUTTER.top) / 2) * c;
+      for (const [y, h] of [[SHUTTER.top, half], [SHUTTER.bottom - half, half]]) {
+        ctx.fillStyle = litPass ? '#8d8a80' : '#4a4a4e';
+        ctx.fillRect(SHUTTER.x, y, SHUTTER.w, h);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(SHUTTER.x, y, SHUTTER.w, h);
+      }
+    }
+    drawVaultDoor(ctx, VAULT_DOOR.x, VAULT_DOOR.y, VAULT_DOOR.r, run.drill.open);
   }
 
-  /** The comb, the loot, the beams and the cast for one moment of a run. */
-  function drawWorld(run, t) {
-    ctx.save();
-    if (run.shake > 0) ctx.translate(Math.sin(t * 90) * run.shake * 9, Math.cos(t * 77) * run.shake * 9);
-    ctx.drawImage(dark, 0, 0);
-    // The bank zone at the crack.
+  function drawCrew(run, t) {
+    const hurry = run.stage === 'FULL RESPONSE' || secondsLeft(run) <= 10;
+    drawVan(ctx, 26, VAN.y - 120, 190, 240, t, { hurry });
+    // CRESCENT watching the bay door; FULL working the drill (or loading the vault once it's open).
+    drawRobber(ctx, 250, 196, Math.PI / 2 + Math.sin(t * 0.7) * 0.4, 24, { phase: 'crescent', mood: 'alert', look: Math.PI / 2 + Math.sin(t * 0.7) * 0.6, pose: 'stand' });
+    const full = run.drill.open ? { x: 1150, y: 330 } : { x: 1030, y: 330 };
+    drawRobber(ctx, full.x, full.y, Math.PI / 2, 24, { phase: 'full', mood: run.drill.jammed ? 'scared' : 'sly', look: Math.PI / 2, pose: 'reach', walk: t * 3 });
+  }
+
+  /**
+   * The floor, the loot, the cones and the cast for one moment of a run, seen through a camera
+   * that follows HALF at `zoom` (clamped to the building's walls).
+   */
+  function drawWorld(run, t, zoom = ZOOM) {
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
     ctx.save();
     ctx.beginPath();
-    ctx.arc(EXIT.x, EXIT.y, EXIT.r, 0, Math.PI * 2);
+    ctx.rect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
+    ctx.clip();
+    const fh = VIEW.height - FIELD.top;
+    const vw = VIEW.width / zoom;
+    const vh = fh / zoom;
+    const cx = Math.max(vw / 2, Math.min(VIEW.width - vw / 2, run.player.x));
+    const cy = Math.max(FIELD.top + vh / 2, Math.min(VIEW.height - vh / 2, run.player.y));
+    ctx.translate(VIEW.width / 2, FIELD.top + fh / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cx, -cy);
+    if (run.shake > 0) ctx.translate(Math.sin(t * 90) * run.shake * 7, Math.cos(t * 77) * run.shake * 7);
+    ctx.drawImage(dark, 0, 0);
+    drawDynamic(run, false);
+    // The bank zone: the van's open back doors.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(VAN.x, VAN.y, VAN.r, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(90,150,255,0.16)';
     ctx.fill();
     ctx.setLineDash([12, 9]);
-    ctx.strokeStyle = 'rgba(170,200,255,0.8)';
+    ctx.strokeStyle = 'rgba(170,200,255,0.85)';
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.restore();
-    const range = coneRange(run.patrol);
-    run.wardens.forEach((w, i) => { if (w.active) drawBeam(run, w, i, range); });
-    const j = run.jelly;
-    drawJellyCell(ctx, j.x, j.y, 40, Math.min(1, j.chew / 3.2), j.ready, t);
+    const walls = wallsOf(run);
+    run.guards.forEach((w, i) => { if (w.active) drawBeam(run, w, i, walls); });
+    drawDrill(ctx, DRILL.x, DRILL.y, 34, run.drill.progress, run.drill.jammed, run.drill.kick / 0.7, t);
+    if (run.drill.jammed) outlinedText(ctx, 'JAMMED', DRILL.x, DRILL.y + 72, 26, RED, { align: 'center', width: 7 });
     for (const l of run.loot) {
-      const bob = Math.sin(t * 3 + l.id) * 3;
-      if (l.kind === 'comb') drawComb(ctx, l.x, l.y + bob, 20);
-      else drawDrop(ctx, l.x, l.y + bob, 15);
+      const bob = Math.sin(t * 3 + l.id) * 2;
+      if (l.kind === 'cash') drawCash(ctx, l.x, l.y + bob, 16);
+      else drawDuffel(ctx, l.x, l.y + bob, l.kind === 'gold' ? 30 : 26, 0.2, l.kind === 'gold' ? 'gold' : 'cash', 1);
     }
     drawCrew(run, t);
-    // Pip, with the glow a beam can catch drawn as a ring.
+    // HALF, with the rattle a cone can catch drawn as a ring.
     const p = run.player;
-    const gr = glowRadius(p.weight);
-    if (p.weight > 0) {
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr + 14);
-      g.addColorStop(0, 'rgba(255,214,94,0.55)');
-      g.addColorStop(1, 'rgba(255,214,94,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, gr + 14, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.setLineDash([6, 6]);
-    ctx.strokeStyle = p.seenBy >= 0 ? RED : 'rgba(255,214,94,0.9)';
-    ctx.lineWidth = 3;
+    const gr = rattleRadius(p.weight);
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, gr + 16);
+    g.addColorStop(0, 'rgba(255,214,94,0.4)');
+    g.addColorStop(1, 'rgba(255,214,94,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, gr + 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.setLineDash([8, 7]);
+    ctx.strokeStyle = p.seenBy >= 0 ? RED : GOLD;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(p.x, p.y, gr, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     const scared = p.suspicion > 0.05 || run.endReason === 'caught';
-    drawAnt(ctx, p.x, p.y, p.facing, 27, { walk: p.walk, mood: scared ? 'scared' : 'sly', sack: p.weight, look: p.facing, head: 1.25 });
+    drawRobber(ctx, p.x, p.y, p.facing, 33, { walk: p.walk, mood: scared ? 'scared' : 'sly', bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), look: p.facing, head: 1.2, pose: p.moving ? 'walk' : 'stand' });
     if (p.suspicion > 0) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 9;
@@ -283,23 +297,53 @@ export function createRenderer(canvas) {
       ctx.stroke();
       outlinedText(ctx, '!', p.x + 26, p.y - 34, 40, RED, { align: 'center', width: 8 });
     }
-    run.wardens.forEach((w, i) => {
+    run.guards.forEach((w, i) => {
       if (!w.active) return;
       ctx.save();
       ctx.globalAlpha = w.arrive;
-      drawBee(ctx, w.x, w.y, w.heading, w.look, 30, { flap: w.flap, mood: beeMood(run, i), alarm: run.patrol - 1 });
+      if (w.kind === 'camera') drawCamera(ctx, w.x, w.y, w.look, 34, t);
+      else drawGuard(ctx, w.x, w.y, w.heading, w.look, 30, { walk: w.step, mood: guardMood(run, i), head: 1.2 });
       ctx.restore();
     });
+    // ALARM and up: red beacons turning in the hall's corners.
+    if (run.patrol >= 1.55 && !run.over) {
+      for (const [bx, by] of [[330, FIELD.top + 8], [1066, FIELD.top + 8], [330, 712], [1066, 712]]) {
+        const a = t * 5 + bx;
+        const g2 = ctx.createRadialGradient(bx, by, 4, bx, by, 150);
+        g2.addColorStop(0, `rgba(255,50,30,${0.45 + 0.3 * Math.sin(a)})`);
+        g2.addColorStop(1, 'rgba(255,50,30,0)');
+        ctx.fillStyle = g2;
+        ctx.beginPath();
+        ctx.arc(bx, by, 150, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff3b2a';
+        ctx.beginPath();
+        ctx.arc(bx, by, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
     for (const pp of run.popups) {
       if (pp.tone === 'stage') continue;
       const rise = pp.age * 46;
       const a = Math.min(1, 2.2 - pp.age * 1.4);
       ctx.save();
       ctx.globalAlpha = Math.max(0, a);
-      const size = pp.tone === 'risk' ? 34 : pp.tone === 'bank' ? 38 : 30;
+      const size = pp.tone === 'risk' ? 40 : pp.tone === 'bank' ? 40 : 30;
       const fill = pp.tone === 'risk' ? '#ffe36b' : pp.tone === 'bank' ? '#9cc4ff' : pp.tone === 'close' ? '#ff8a6b' : GOLD;
-      const x = Math.max(200, Math.min(VIEW.width - 200, pp.x));
-      outlinedText(ctx, pp.text, x, pp.y - rise, size, fill, { align: 'center', width: 9 });
+      // Grab popups sit beside HALF, on the side away from the nearest guard, so they never cover one.
+      let x = pp.x;
+      let y = pp.y - rise;
+      if (pp.tone === 'risk' || pp.tone === 'gold') {
+        let near = null;
+        for (const g of run.guards) if (g.active && (!near || Math.hypot(g.x - p.x, g.y - p.y) < Math.hypot(near.x - p.x, near.y - p.y))) near = g;
+        const side = near && near.x > p.x ? -1 : 1;
+        x = p.x + side * 205;
+        y = p.y - 46 - rise;
+      }
+      x = Math.max(140, Math.min(VIEW.width - 140, x));
+      const [first, second] = pp.text.split('|');
+      outlinedText(ctx, first, x, y, size, fill, { align: 'center', width: 9 });
+      if (second) outlinedText(ctx, second, x, y + 26, 20, PAPER, { align: 'center', width: 6 });
       ctx.restore();
     }
     ctx.restore();
@@ -311,10 +355,10 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = a;
       ctx.fillStyle = 'rgba(20,12,7,0.72)';
       ctx.fillRect(0, 300, VIEW.width, 110);
-      outlinedText(ctx, `${stagePop.text}!  PATROL x${run.patrol.toFixed(2)}`, 640, 375, 58, STAGE_COLOR[stagePop.text], { align: 'center', width: 12 });
+      outlinedText(ctx, `${stagePop.text}!  PATROL x${run.patrol.toFixed(2)}`, 640, 375, 54, STAGE_COLOR[stagePop.text], { align: 'center', width: 12 });
       ctx.restore();
     }
-    // The last ten seconds: the comb throbs red at the edges.
+    // The last ten seconds: the getaway. The floor throbs red at the edges.
     const left = secondsLeft(run);
     if (left <= 10 && !run.over) {
       const pulse = 0.35 + 0.25 * Math.sin(t * 10);
@@ -330,71 +374,72 @@ export function createRenderer(canvas) {
     }
   }
 
-  /** The HUD band: BANKED and what's in the sack, the clock, PATROL xN.NN with its named stage. */
+  /** The HUD band: $ IN THE VAN and what's in the bags, the clock, PATROL xN.NN with its named stage. */
   function drawHud(run, best, t) {
     ctx.fillStyle = INK;
     ctx.fillRect(0, 0, VIEW.width, FIELD.top);
     ctx.fillStyle = AMBER;
     ctx.fillRect(0, FIELD.top - 6, VIEW.width, 6);
-    outlinedText(ctx, 'BANKED', 24, 30, 20, AMBER, { width: 0.1 });
-    outlinedText(ctx, money(run.banked), 22, 84, 56, GOLD, { width: 2, stroke: INK });
+    outlinedText(ctx, 'IN THE VAN', 24, 28, 20, AMBER, { width: 0.1 });
+    outlinedText(ctx, `$${money(run.banked)}`, 20, 90, 66, GOLD, { width: 2, stroke: INK });
     const sack = carrying(run);
-    ctx.font = `900 56px ${FONT}`;
-    const bw = ctx.measureText(money(run.banked)).width;
+    ctx.font = `900 66px ${FONT}`;
+    const bw = ctx.measureText(`$${money(run.banked)}`).width;
     if (sack > 0) {
-      drawDrop(ctx, 50 + bw, 62, 13, 0.6);
-      outlinedText(ctx, `+${money(sack)} IN THE SACK`, 74 + bw, 76, 26, '#ffe9a8', { width: 0.1 });
+      outlinedText(ctx, `+$${money(sack)}`, 34 + bw, 62, 30, '#ffe9a8', { width: 0.1 });
+      outlinedText(ctx, 'IN THE BAGS', 34 + bw, 88, 18, AMBER, { width: 0.1 });
     }
     // The 60-second clock.
     const left = secondsLeft(run);
     const urgent = left <= 10;
     const secs = Math.ceil(left);
     const clock = `0:${String(Math.min(59, secs)).padStart(2, '0')}`;
-    const cs = urgent ? 74 + Math.max(0, Math.sin(t * 10)) * 6 : 70;
-    outlinedText(ctx, secs >= 60 ? '1:00' : clock, 640, 76, cs, urgent ? '#ff5a3a' : PAPER, { align: 'center', width: 2 });
-    ctx.strokeStyle = urgent ? '#ff5a3a' : AMBER;
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(520, 50, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (left / RUN_SECONDS));
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,214,94,0.25)';
-    ctx.beginPath();
-    ctx.arc(520, 50, 26, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    const cs = urgent ? 80 + Math.max(0, Math.sin(t * 10)) * 6 : 78;
+    outlinedText(ctx, secs >= 60 ? '1:00' : clock, 640, 88, cs, urgent ? '#ff5a3a' : PAPER, { align: 'center', width: 2 });
+    // The amber rule under the HUD burns down with the clock.
+    ctx.fillStyle = '#3a2a1a';
+    ctx.fillRect(0, FIELD.top - 6, VIEW.width, 6);
+    ctx.fillStyle = urgent ? '#ff5a3a' : AMBER;
+    ctx.fillRect(0, FIELD.top - 6, VIEW.width * (left / RUN_SECONDS), 6);
     // Patrol speed and stage.
     const col = STAGE_COLOR[run.stage];
-    outlinedText(ctx, 'PATROL', 812, 30, 20, AMBER, { width: 0.1 });
-    outlinedText(ctx, `x${run.patrol.toFixed(2)}`, 810, 84, 56, col, { width: 2 });
-    const sx = 1040;
+    outlinedText(ctx, 'PATROL SPEED', 792, 28, 20, AMBER, { width: 0.1 });
+    outlinedText(ctx, `x${run.patrol.toFixed(2)}`, 788, 90, 64, col, { width: 2 });
+    const sx = 1004;
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.roundRect(sx, 20, 220, 58, 12);
+    ctx.roundRect(sx, 16, 262, 62, 12);
     ctx.fill();
     ctx.strokeStyle = PAPER;
     ctx.lineWidth = 3;
     ctx.stroke();
-    outlinedText(ctx, run.stage, sx + 110, 66, 44, INK, { align: 'center', width: 0.1 });
+    let fs = 46;
+    ctx.font = `900 ${fs}px ${FONT}`;
+    while (ctx.measureText(run.stage).width > 240 && fs > 20) {
+      fs -= 2;
+      ctx.font = `900 ${fs}px ${FONT}`;
+    }
+    outlinedText(ctx, run.stage, sx + 131, 47 + fs * 0.36, fs, INK, { align: 'center', width: 0.1 });
     PATROL_STAGES.forEach((s, i) => {
       ctx.fillStyle = run.patrol >= s.from ? STAGE_COLOR[s.name] : 'rgba(255,214,94,0.2)';
       ctx.beginPath();
-      ctx.arc(sx + 56 + i * 36, 88, 5, 0, Math.PI * 2);
+      ctx.arc(sx + 77 + i * 36, 89, 6, 0, Math.PI * 2);
       ctx.fill();
     });
-    if (best > 0) outlinedText(ctx, `BEST ${money(best)}`, 24, FIELD.top + 30, 20, 'rgba(255,214,94,0.85)', { width: 5 });
+    if (best > 0) outlinedText(ctx, `BEST $${money(best)}`, 360, FIELD.top + 30, 20, 'rgba(255,214,94,0.85)', { width: 5 });
   }
 
-  /** The title screen: the job's own comb and beams behind, Pip and a warden large, the title, the hook, one key. */
+  /** The title screen: the job's own floor and cones behind, HALF and a guard large, the title, the hook, one key. */
   function drawTitle(run, t) {
     ctx.drawImage(dark, 0, 0);
-    const range = coneRange(run.patrol);
-    run.wardens.forEach((w, i) => { if (w.active) drawBeam(run, w, i, range); });
-    ctx.fillStyle = 'rgba(16,9,4,0.62)';
+    const walls = wallsOf(run);
+    run.guards.forEach((w, i) => { if (w.active) drawBeam(run, w, i, walls); });
+    ctx.fillStyle = 'rgba(12,9,7,0.66)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
-    // The giant warden's beam slashing down across the frame.
-    const bx = 1060;
-    const by = 205;
-    const look = 2.55 + Math.sin(t * 0.9) * 0.05;
+    // The guard's torch slashing down across the frame.
+    const bx = 1040;
+    const by = 250;
+    const look = 2.62 + Math.sin(t * 0.9) * 0.04;
     const big = { x: bx, y: by, look };
     const pts = conePolygon(big, 900, [], 40);
     ctx.save();
@@ -415,27 +460,27 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = '#fff0c0';
     ctx.lineWidth = 3;
     ctx.stroke();
-    // Loot glinting in the beam.
-    drawDrop(ctx, 800, 450, 26);
-    drawComb(ctx, 700, 620, 32);
-    drawDrop(ctx, 930, 560, 20);
-    // Pip, sack bulging, tiptoeing off with the haul and looking back up at the warden.
-    const pipX = 470 + Math.sin(t * 1.4) * 4;
-    const pipY = 560;
-    drawAnt(ctx, pipX, pipY, Math.PI + 0.25, 84, { walk: t * 0.8, mood: 'scared', sack: 8, look: -0.5, head: 1.3 });
-    // The warden, huge, eyes on Pip.
-    drawBee(ctx, bx, by, 2.55, Math.atan2(pipY - by, pipX - bx), 100, { flap: t * 40, mood: 'angry', alarm: 1, head: 1.3 });
-    // The title, dripping honey.
-    outlinedText(ctx, 'A 60-SECOND STEALTH HEIST', 52, 64, 26, AMBER, { width: 7 });
-    outlinedText(ctx, 'THE ROYAL', 46, 136, 70, PAPER, { width: 16, shadow: 7 });
-    for (const [dx, len] of [[92, 34], [228, 58], [402, 26], [560, 46], [690, 30]]) drip(ctx, 40 + dx, 262, len);
-    const tg = ctx.createLinearGradient(0, 150, 0, 275);
+    // Loot spilled in the light.
+    drawCash(ctx, 760, 470, 24);
+    drawDuffel(ctx, 640, 640, 40, -0.3, 'gold', 1);
+    drawCash(ctx, 880, 590, 20);
+    // HALF, two duffels on the back, caught at the torch's edge and looking back at the guard.
+    const hx = 400 + Math.sin(t * 1.4) * 4;
+    const hy = 548;
+    drawRobber(ctx, hx, hy, Math.PI + 0.3, 112, { walk: 0.6, mood: 'scared', bags: 5, bagKinds: ['gold', 'cash'], look: -0.35, head: 1.15 });
+    // The guard, huge, torch up, eyes on HALF.
+    drawGuard(ctx, bx, by, 2.62, look, 112, { mood: 'angry', head: 1.15, walk: 0.3 });
+    // The title: the moon at its last quarter, and the name.
+    outlinedText(ctx, 'A 60-SECOND STEALTH HEIST', 52, 62, 26, AMBER, { width: 7 });
+    drawMask(ctx, 116, 186, 64, 'half', 0, 'sly');
+    outlinedText(ctx, 'LAST', 204, 158, 76, PAPER, { width: 16, shadow: 7 });
+    const tg = ctx.createLinearGradient(0, 170, 0, 290);
     tg.addColorStop(0, '#fff2a8');
     tg.addColorStop(0.5, '#ffc23a');
     tg.addColorStop(1, '#f08a12');
-    outlinedText(ctx, 'JELLY JOB', 40, 268, 132, tg, { width: 22, shadow: 10 });
-    outlinedText(ctx, 'Every drop you carry glows.', 52, 322, 32, PAPER, { width: 9 });
-    outlinedText(ctx, 'Bank it before the hive wakes.', 52, 362, 32, GOLD, { width: 9 });
+    outlinedText(ctx, 'QUARTER', 40, 288, 128, tg, { width: 22, shadow: 10 });
+    outlinedText(ctx, 'Every bag pays more and slows you down.', 46, 344, 30, PAPER, { width: 9 });
+    outlinedText(ctx, "It only counts once it's in the van.", 46, 384, 30, GOLD, { width: 9 });
     // One key prompt.
     const pulse = 1 + Math.sin(t * 5) * 0.04;
     ctx.save();
@@ -460,11 +505,10 @@ export function createRenderer(canvas) {
   /** Game over: this run's story in big tiles over the frozen final moment. */
   function drawGameOver(run, best, isNewBest, t) {
     drawWorld(run, t);
-    drawHud(run, best, t);
-    ctx.fillStyle = 'rgba(16,9,4,0.78)';
+    ctx.fillStyle = 'rgba(16,9,4,0.8)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     const caught = run.endReason === 'caught';
-    // The face of the run's end: Pip's mugshot under the warden's beam (or under the moon, if the
+    // The face of the run's end: HALF's mugshot under the guard's torch (or under the moon, if the
     // clock ran out), the height chart behind, the placard naming who did it.
     const fx = 270;
     ctx.save();
@@ -486,14 +530,22 @@ export function createRenderer(canvas) {
     g.addColorStop(1, 'rgba(255,200,90,0)');
     ctx.fillStyle = g;
     ctx.fillRect(40, 96, 460, 520);
-    drawAnt(ctx, fx, 560, -Math.PI / 2, 150, { mood: caught ? 'scared' : 'sly', sack: 0, look: caught ? -2.3 : -1.4, walk: 0.4, head: 1.15 });
+    // Shoulders in the frame, then the mask, big.
+    inked(ctx, () => { ctx.beginPath(); ctx.ellipse(fx, 590, 190, 120, 0, 0, Math.PI * 2); }, '#23252c', 8, 5);
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(fx - 170, 540);
+    ctx.lineTo(fx + 170, 540);
+    ctx.stroke();
+    drawMask(ctx, fx, 330, 150, 'half', caught ? -2.2 : -1.4, caught ? 'scared' : 'sly');
     ctx.restore();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.roundRect(40, 96, 460, 520, 18);
     ctx.stroke();
-    if (caught) drawBee(ctx, 452, 150, 2.5, 2.4, 52, { flap: t * 40, mood: 'angry', alarm: 1, head: 1.25 });
+    if (caught) drawGuard(ctx, 452, 150, 2.5, 2.4, 52, { mood: 'angry', head: 1.25 });
     // The placard.
     ctx.fillStyle = INK;
     ctx.beginPath();
@@ -503,7 +555,7 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 4;
     ctx.stroke();
     outlinedText(ctx, caught ? 'CAUGHT BY' : "TIME'S UP", fx, 576, 30, caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
-    outlinedText(ctx, caught ? run.caughtBy : 'THE HIVE WOKE', fx, 630, 44, PAPER, { align: 'center', width: 0.1 });
+    outlinedText(ctx, caught ? run.caughtBy : 'THE VAN LEFT', fx, 630, 44, PAPER, { align: 'center', width: 0.1 });
     outlinedText(ctx, caught ? 'CAUGHT!' : 'OUT OF TIME!', fx, 90, 66, caught ? '#ff5a3a' : GOLD, { align: 'center', width: 14, shadow: 6 });
     // Tiles.
     const tile = (x, y, w, h, label, value, color, size) => {
@@ -517,11 +569,11 @@ export function createRenderer(canvas) {
       outlinedText(ctx, label, x + 20, y + 36, 22, AMBER, { width: 0.1 });
       outlinedText(ctx, value, x + 18, y + h - 22, size, color, { width: 3 });
     };
-    tile(540, 60, 700, 170, 'HAUL BANKED', money(run.banked), GOLD, 96);
-    tile(540, 250, 340, 124, 'BEST', money(Math.max(best, run.banked)), isNewBest ? '#7dffb0' : PAPER, 54);
+    tile(540, 60, 700, 170, 'HAUL IN THE VAN', `$${money(run.banked)}`, GOLD, 96);
+    tile(540, 250, 340, 124, 'BEST', `$${money(Math.max(best, run.banked))}`, isNewBest ? '#7dffb0' : PAPER, 54);
     tile(900, 250, 340, 124, 'CLOSE CALLS', String(run.closeCalls), '#ff8a6b', 54);
-    tile(540, 394, 340, 124, 'STAGE REACHED', run.stageReached, STAGE_COLOR[run.stageReached], 50);
-    tile(900, 394, 340, 124, 'LOST IN THE SACK', run.lost > 0 ? `-${money(run.lost)}` : '0', run.lost > 0 ? '#ff5a3a' : PAPER, 50);
+    tile(540, 394, 340, 124, 'STAGE REACHED', run.stageReached, STAGE_COLOR[run.stageReached], run.stageReached.length > 8 ? 34 : 50);
+    tile(900, 394, 340, 124, 'LEFT IN THE BAGS', run.lost > 0 ? `-$${money(run.lost)}` : '$0', run.lost > 0 ? '#ff5a3a' : PAPER, 50);
     if (isNewBest) outlinedText(ctx, 'NEW BEST!', 860, 290, 26, '#7dffb0', { align: 'right', width: 7 });
     // The rank stamp.
     ctx.save();
@@ -541,5 +593,5 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  return { ctx, drawWorld, drawHud, drawTitle, drawGameOver, drawEyes: (...a) => drawEyes(ctx, ...a) };
+  return { ctx, drawWorld, drawHud, drawTitle, drawGameOver };
 }

@@ -1,5 +1,6 @@
-// Sound effects, synthesised with Web Audio (no audio files): a snatch plink, a bank chime, a
-// close-call whoosh, the jelly crack, the stage horn, the caught buzz. Audio starts on the first key.
+// Sound effects, synthesised with Web Audio (no audio files): a bag grab, the van's thump, a
+// close-call whoosh, the drill jamming and being kicked, the vault giving way, the stage klaxon,
+// the caught sting. Audio starts on the first key.
 let audio = null;
 let master = null;
 let muted = false;
@@ -77,8 +78,9 @@ export const sfx = {
   risky() { tone(988, 0, 0.08, 'square', 0.14); tone(1480, 0.06, 0.08, 'square', 0.12); tone(1976, 0.12, 0.16, 'square', 0.1); },
   bank() { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.07, 0.28, 'triangle', 0.22)); },
   closeCall() { noise(0, 0.35, 0.3, 400, 2400); tone(330, 0, 0.3, 'sine', 0.15, 220); },
-  crack() { noise(0, 0.18, 0.5, 2000, 600); [659, 831, 988, 1318].forEach((f, i) => tone(f, 0.1 + i * 0.06, 0.4, 'triangle', 0.2)); },
-  chew() { noise(0, 0.05, 0.12, 1500, 900); },
+  vault() { tone(80, 0, 0.6, 'sawtooth', 0.3, -30); noise(0, 0.4, 0.4, 600, 150); [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3 + i * 0.06, 0.4, 'triangle', 0.18)); },
+  jam() { noise(0, 0.25, 0.4, 3000, 400); tone(140, 0, 0.3, 'square', 0.15, -60); },
+  kick() { noise(0, 0.06, 0.3, 300, 120); tone(90, 0, 0.08, 'sine', 0.3); },
   spotted() { tone(1200, 0, 0.12, 'sawtooth', 0.08, -300); },
   stage() { tone(196, 0, 0.5, 'sawtooth', 0.12, 40); tone(147, 0.02, 0.5, 'sawtooth', 0.1, 30); },
   caught() { tone(220, 0, 0.6, 'sawtooth', 0.3, -150); tone(233, 0, 0.6, 'sawtooth', 0.25, -160); noise(0, 0.5, 0.3, 900, 200); },

@@ -30,18 +30,18 @@ export function stageShot(name, seed) {
     let found = false;
     const stopAt = (r) => {
       if (found) return r.popups.some((p) => p.tone === 'risk' && p.age > 0.32);
-      const clear = r.wardens.every((w) => !w.active || Math.hypot(w.x - r.player.x, w.y - r.player.y) > 95);
+      const clear = r.guards.every((w) => !w.active || Math.hypot(w.x - r.player.x, w.y - r.player.y) > 130);
       if (r.time > 40 && r.popups.some((p) => p.tone === 'risk' && p.age < 0.05) && r.player.suspicion < 0.2 && clear) found = true;
       return false;
     };
-    playUntil(run, stopAt, 3);
+    playUntil(run, stopAt, 5);
     return { screen: 'play', run, t: run.time, best: 0 };
   }
   if (name === 'end') {
     // The best to beat comes from an earlier job (the next seed) played out in full by the careful pilot.
     const earlier = createRun(seed + 1);
     playUntil(earlier, () => false, 3);
-    // Then this job: the careful pilot works the comb, turns reckless at 38 s and is caught.
+    // Then this job: the careful pilot works the floor, turns reckless at 38 s and is caught.
     playUntil(run, (r) => r.time >= 38, 4);
     let frame = 0;
     let move = [0, 0];
@@ -52,7 +52,7 @@ export function stageShot(name, seed) {
     }
     return { screen: 'over', run, t: run.time, best: earlier.banked };
   }
-  // Title: the hive a few seconds into its night, wardens on their rounds behind the title.
+  // Title: the hall a few seconds into the night, guards on their rounds behind the title.
   for (let i = 0; i < 240; i += 1) stepRun(run, 0, 0);
   run.player.suspicion = 0;
   return { screen: 'title', run, t: 2.4, best: 0 };

@@ -1,17 +1,18 @@
-// The Royal Jelly Job: a 60-second top-down stealth heist. Title -> the job (sneak, snatch, bank)
-// -> game over (caught, or the clock runs out) -> Space for a fresh run. The rules advance in fixed
-// 1/60 s steps from a seed; the screen is drawn from the run each frame.
+// Last Quarter: a 60-second top-down stealth heist. Title -> the job (sneak past torch and camera
+// cones, snatch the bags, kick the jammed drill, throw the haul in the van) -> game over (caught,
+// or the clock runs out) -> Space for a fresh run. The rules advance in fixed 1/60 s steps from a
+// seed; the screen is drawn from the run each frame.
 //
 // ?seed=N fixes the run. ?shot=title|play|end (with &seed=N) stages that screenshot and sets
 // window.__shotReady once it is painted.
-import { EV_BANK, EV_CAUGHT, EV_CHEW, EV_CLOSE_CALL, EV_CRACK, EV_SNATCH, EV_SPOTTED, EV_STAGE, EV_TIME_UP, STEP, createRun, secondsLeft, stepRun } from './stealth-run.js';
+import { EV_BANK, EV_CAUGHT, EV_CLOSE_CALL, EV_JAM, EV_KICK, EV_SNATCH, EV_SPOTTED, EV_STAGE, EV_TIME_UP, EV_VAULT, STEP, createRun, secondsLeft, stepRun } from './stealth-run.js';
 import { createRenderer } from './draw-ink.js';
 import { createKeys } from './keys.js';
 import { sfx, startSfx, toggleMute } from './sfx.js';
 import { stageShot } from './shots.js';
 import { startMusic } from './music.js';
 
-const BEST_KEY = 'royal-jelly-job-best';
+const BEST_KEY = 'last-quarter-best';
 const params = new URLSearchParams(window.location.search);
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
 const canvas = document.getElementById('game');
@@ -36,13 +37,14 @@ function saveBest(value) {
 function playSounds(ev, run) {
   if (ev & EV_CAUGHT) sfx.caught();
   else if (ev & EV_TIME_UP) sfx.timeUp();
-  if (ev & EV_CRACK) sfx.crack();
-  else if (ev & EV_SNATCH) (run.popups.some((p) => p.tone === 'risk' && p.age < 0.02) ? sfx.risky() : sfx.snatch());
+  if (ev & EV_VAULT) sfx.vault();
+  if (ev & EV_SNATCH) (run.popups.some((p) => p.tone === 'risk' && p.age < 0.02) ? sfx.risky() : sfx.snatch());
   if (ev & EV_BANK) sfx.bank();
   if (ev & EV_CLOSE_CALL) sfx.closeCall();
   if (ev & EV_STAGE) sfx.stage();
   if (ev & EV_SPOTTED) sfx.spotted();
-  if ((ev & EV_CHEW) && Math.floor(run.time * 8) !== Math.floor((run.time - STEP) * 8)) sfx.chew();
+  if (ev & EV_JAM) sfx.jam();
+  if ((ev & EV_KICK) && Math.floor(run.time * 6) !== Math.floor((run.time - STEP) * 6)) sfx.kick();
 }
 
 /** The live game: title, a 60-second run, game over, restart. */

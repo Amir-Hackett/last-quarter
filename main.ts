@@ -1,5 +1,5 @@
-// The Royal Jelly Job, handed in: copy game/ (the static game, no build step) and screenshots/
-// (title, play, game over) to /output, then write /output/dossier.json with make.fun's
+// Last Quarter, a 60-second stealth heist, handed in: copy game/ (the static game, no build step)
+// and screenshots/ (title, play, game over) to /output, then write /output/dossier.json with make.fun's
 // buildDossier from vendor/makefun-game.ts, kept unchanged. Node 22, standard library only.
 // Locally: MAKEFUN_OUTPUT_DIR=out node main.ts
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';

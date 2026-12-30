@@ -1,24 +1,27 @@
-// One 60-second job, as plain data and rules (no drawing, no DOM): Pip moves by arrows/WASD,
-// snatches honey, chews open the Royal Jelly, and banks the haul at the crack. Warden beams sweep
-// and catch; the patrol speed escalates; the run ends at 60 s or the moment Pip is caught.
+// One 60-second job, as plain data and rules (no drawing, no DOM): HALF moves by arrows/WASD,
+// snatches cash and duffels, kicks the jammed vault drill, and throws the bags into the van.
+// Torch and camera cones sweep and catch; patrol speed escalates through four named stages that
+// change the floor; the run ends at 60 s or the moment HALF is caught.
 import { CONE, coneRange, coneSees, wallBlocks } from './guard-cones.js';
-import { EXIT, FIELD, JELLY_CELL, LOOT_SPOTS, PLAYER_START, WARDENS, WAX_PILLARS } from './hive-map.js';
+import { DRILL, FIELD, GUARDS, LOOT_SPOTS, PLAYER_START, SHUTTER, VAN, VAULT_DOOR, VAULT_SPOTS, WALLS } from './bank-floor.js';
 import { nextRandom, seedRandom } from './rng.js';
 
 export const RUN_SECONDS = 60;
 export const STEP = 1 / 60;
 
 /**
- * Patrol speed: the one number the HUD shows as PATROL xN.NN. Every warden's flying and sweeping
- * speed is multiplied by it. It climbs 0.016 a second, plus alarm bumps (cracking the jelly,
- * close calls, the SWARM horn at 50 s). Its stage is named from the number alone.
+ * Patrol speed: the one number the HUD shows as PATROL xN.NN. Every guard's walking and sweeping
+ * speed is multiplied by it. It climbs 0.016 a second, plus alarm bumps (a jammed drill, the vault
+ * opening, close calls, the response call at 50 s). Its stage is named from the number alone, and
+ * each stage changes the floor: SUSPICIOUS torches on and PIKE arrives, ALARM cameras pan faster,
+ * FULL RESPONSE brings SGT. RAINES and the loading-bay shutter starts to close.
  */
 export const PATROL_CLIMB_PER_SECOND = 0.016;
 export const PATROL_STAGES = [
-  { name: 'HUM', from: 0 },
-  { name: 'BUZZ', from: 1.25 },
-  { name: 'STIR', from: 1.55 },
-  { name: 'SWARM', from: 1.85 },
+  { name: 'QUIET', from: 0 },
+  { name: 'SUSPICIOUS', from: 1.25 },
+  { name: 'ALARM', from: 1.55 },
+  { name: 'FULL RESPONSE', from: 1.85 },
 ];
 export function patrolSpeed(elapsed, alarm) {
   return 1 + PATROL_CLIMB_PER_SECOND * elapsed + alarm;
@@ -29,90 +32,118 @@ export function patrolStage(patrol) {
   return stage.name;
 }
 
-/** The loot: what it pays, how heavy it is (weight slows Pip and grows the glow). */
+/** The loot: what it pays, how heavy it is (weight slows HALF and widens the rattle). */
 export const LOOT = {
-  drop: { value: 100, weight: 1 },
-  comb: { value: 350, weight: 2.5 },
-  jelly: { value: 1500, weight: 4 },
+  cash: { value: 250, weight: 1 },
+  duffel: { value: 600, weight: 2.5 },
+  gold: { value: 1500, weight: 4 },
 };
-export const PLAYER = { radius: 18, speed: 255, slowPerWeight: 0.085, minSpeedShare: 0.4, glowPerWeight: 6 };
+export const PLAYER = { radius: 24, speed: 250, slowPerWeight: 0.085, minSpeedShare: 0.4, rattlePerWeight: 6 };
 export const UNDER_THE_BEAM = { reach: 52, multiplier: 2 };
-export const SUSPICION = { fill: 3.4, drain: 1.3, closeCall: 0.3 };
-const ALARM = { jelly: 0.2, closeCall: 0.035, swarmAt: 50, swarm: 0.15 };
-const DROPS_ON_FIELD = 6;
-const COMBS_ON_FIELD = 2;
+export const SUSPICION = { fill: 2.6, drain: 1.3, closeCall: 0.3 };
+const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 50, response: 0.15 };
+const CASH_ON_FLOOR = 5;
+const DUFFELS_ON_FLOOR = 2;
 const RESPAWN_SECONDS = 2.2;
+const GOLD_RESPAWN_SECONDS = 7;
 
 export const EV_SNATCH = 1;
 export const EV_BANK = 2;
 export const EV_CLOSE_CALL = 4;
 export const EV_CAUGHT = 8;
 export const EV_TIME_UP = 16;
-export const EV_CRACK = 32;
+export const EV_VAULT = 32;
 export const EV_STAGE = 64;
-export const EV_CHEW = 128;
+export const EV_KICK = 128;
 export const EV_SPOTTED = 256;
+export const EV_JAM = 512;
 
-/** Pip's speed with this much weight on their back. */
+/** HALF's speed with this much weight on their back. */
 export function carrySpeed(weight) {
   return PLAYER.speed * Math.max(PLAYER.minSpeedShare, 1 - PLAYER.slowPerWeight * weight);
 }
-/** The radius a beam can catch: Pip's body plus the glow of everything carried. */
-export function glowRadius(weight) {
-  return PLAYER.radius + PLAYER.glowPerWeight * weight;
+/** The radius a cone can catch: HALF's body plus the rattle of every bag carried. */
+export function rattleRadius(weight) {
+  return PLAYER.radius + PLAYER.rattlePerWeight * weight;
+}
+
+/** How far the loading-bay shutter has come down (0 open, 1 sealed). */
+export function shutterClosed(time) {
+  return Math.max(0, Math.min(1, (time - SHUTTER.closeFrom) / (SHUTTER.closedAt - SHUTTER.closeFrom)));
+}
+
+/** Every wall standing now: the fixed ones, the vault door until it is open, the shutter as it closes. */
+export function wallsOf(run) {
+  const walls = run.drill.open ? WALLS.slice() : [...WALLS, VAULT_DOOR];
+  const c = shutterClosed(run.time);
+  if (c > 0) {
+    const half = ((SHUTTER.bottom - SHUTTER.top) / 2) * c;
+    walls.push({ x: SHUTTER.x, y: SHUTTER.top, w: SHUTTER.w, h: half });
+    walls.push({ x: SHUTTER.x, y: SHUTTER.bottom - half, w: SHUTTER.w, h: half });
+  }
+  return walls;
 }
 
 /** A fresh run from a seed. Everything that happens next follows from the seed and the inputs. */
 export function createRun(seed) {
+  const rngTmp = seedRandom(seed);
   const run = {
     seed,
-    rng: seedRandom(seed),
+    rng: rngTmp,
     time: 0,
     over: false,
     endReason: '',
     caughtBy: '',
     alarm: 0,
-    swarmSounded: false,
+    responseCalled: false,
     patrol: 1,
-    stage: 'HUM',
-    stageReached: 'HUM',
+    stage: 'QUIET',
+    stageReached: 'QUIET',
     player: { x: PLAYER_START.x, y: PLAYER_START.y, facing: 0, walk: 0, moving: false, carry: [], weight: 0, suspicion: 0, peak: 0, seenBy: -1 },
-    wardens: [],
+    guards: [],
     loot: [],
     respawns: [],
-    jelly: { x: JELLY_CELL.x, y: JELLY_CELL.y, chew: 0, ready: true, refill: 0 },
+    drill: { progress: 0, jammed: false, kick: 0, jams: [0.3 + nextRandom(rngTmp) * 0.12, 0.62 + nextRandom(rngTmp) * 0.14], open: false, openedAt: 0 },
     banked: 0,
     snatches: 0,
     risky: 0,
     closeCalls: 0,
-    jellies: 0,
+    kicks: 0,
     lost: 0,
     popups: [],
     nextLootId: 1,
     shake: 0,
     flash: 0,
   };
-  WARDENS.forEach((w, i) => {
-    const start = w.route[0];
-    run.wardens.push({
-      name: w.name, kind: w.kind, x: start.x, y: start.y, target: w.route.length > 1 ? 1 : 0,
-      heading: w.kind === 'sentry' ? Math.PI : 0, look: w.kind === 'sentry' ? Math.PI : 0,
-      phase: i * 1.7, active: w.joins === 0, arrive: w.joins === 0 ? 1 : 0, flap: i,
+  run.rng = rngTmp;
+  GUARDS.forEach((g, i) => {
+    const start = g.route[0];
+    const look = g.kind === 'camera' ? g.base : 0;
+    run.guards.push({
+      name: g.name, kind: g.kind, x: start.x, y: start.y, target: g.route.length > 1 ? 1 : 0,
+      heading: look, look, phase: i * 1.7, active: g.joins === 0, arrive: g.joins === 0 ? 1 : 0, step: i,
     });
   });
-  for (let i = 0; i < DROPS_ON_FIELD; i += 1) placeLoot(run, 'drop');
-  for (let i = 0; i < COMBS_ON_FIELD; i += 1) placeLoot(run, 'comb');
+  for (let i = 0; i < CASH_ON_FLOOR; i += 1) placeLoot(run, 'cash');
+  for (let i = 0; i < DUFFELS_ON_FLOOR; i += 1) placeLoot(run, 'duffel');
   return run;
 }
 
 function placeLoot(run, kind) {
-  const free = LOOT_SPOTS.filter((s) => !run.loot.some((l) => Math.hypot(l.x - s.x, l.y - s.y) < 40)
-    && Math.hypot(run.player.x - s.x, run.player.y - s.y) > 120);
+  const spots = kind === 'gold' ? VAULT_SPOTS : LOOT_SPOTS;
+  const free = spots.filter((s) => !run.loot.some((l) => Math.hypot(l.x - s.x, l.y - s.y) < 40)
+    && (kind === 'gold' || Math.hypot(run.player.x - s.x, run.player.y - s.y) > 120));
   if (free.length === 0) return;
   const spot = free[Math.floor(nextRandom(run.rng) * free.length)];
   run.loot.push({ id: run.nextLootId++, kind, x: spot.x, y: spot.y, value: LOOT[kind].value, weight: LOOT[kind].weight, age: 0 });
 }
 
+/** $1,200 style. */
+export function dollars(n) {
+  return `$${Math.round(n).toLocaleString('en-US')}`;
+}
+
+/** A floating message; a '|' splits it into a big first line and a smaller second. */
 function popup(run, x, y, text, tone) {
   run.popups.push({ x, y, text, tone, age: 0 });
 }
@@ -121,27 +152,28 @@ function carriedValue(player) {
   return player.carry.reduce((sum, c) => sum + c.value, 0);
 }
 
-/** How close any active beam comes to (x,y), within `pr`: true when Pip is snatching under one. */
-function nearBeam(run, x, y, pr) {
-  const range = coneRange(run.patrol);
-  return run.wardens.some((w) => w.active && coneSees(w, range, x, y, pr, WAX_PILLARS));
+/** True when any active cone reaches (x,y) within `pr`: HALF is snatching under one. */
+function nearBeam(run, x, y, pr, walls) {
+  return run.guards.some((g) => g.active && coneSees(g, coneRange(run.patrol, g.kind), x, y, pr, walls));
 }
 
-function moveWardens(run, dt) {
+function moveGuards(run, dt) {
   const speedUp = run.patrol;
-  run.wardens.forEach((w, i) => {
-    const def = WARDENS[i];
+  run.guards.forEach((w, i) => {
+    const def = GUARDS[i];
     if (!w.active) {
       if (run.patrol >= def.joins) w.active = true;
       else return;
     }
     w.arrive = Math.min(1, w.arrive + dt * 1.5);
-    w.flap += dt * 30;
-    if (def.kind === 'sentry') {
-      w.look += def.rate * speedUp * dt;
+    if (def.kind === 'camera') {
+      // From ALARM on the cameras pan half as fast again.
+      w.phase += def.rate * (run.patrol >= 1.55 ? 1.5 : 1) * speedUp * dt;
+      w.look = def.base + def.amp * Math.sin(w.phase);
       w.heading = w.look;
       return;
     }
+    w.step += dt * def.speed * speedUp * 0.06;
     const goal = def.route[w.target];
     const dx = goal.x - w.x;
     const dy = goal.y - w.y;
@@ -165,101 +197,144 @@ function moveWardens(run, dt) {
   });
 }
 
-function movePlayer(run, dx, dy, dt) {
-  const p = run.player;
-  const len = Math.hypot(dx, dy);
-  p.moving = len > 0;
-  if (!p.moving) return;
-  const speed = carrySpeed(p.weight);
-  p.x += (dx / len) * speed * dt;
-  p.y += (dy / len) * speed * dt;
-  p.facing = Math.atan2(dy, dx);
-  p.walk += speed * dt * 0.06;
-  for (const w of WAX_PILLARS) {
+/** Push a body of radius r at p out of every wall it overlaps. */
+function pushOut(p, r, walls) {
+  for (const w of walls) {
+    if (w.w !== undefined) {
+      const cx = Math.max(w.x, Math.min(w.x + w.w, p.x));
+      const cy = Math.max(w.y, Math.min(w.y + w.h, p.y));
+      const ox = p.x - cx;
+      const oy = p.y - cy;
+      const d = Math.hypot(ox, oy);
+      if (d >= r) continue;
+      if (d > 0) {
+        p.x = cx + (ox / d) * r;
+        p.y = cy + (oy / d) * r;
+      } else {
+        // Centre inside the rectangle (a closing shutter): out by the nearest side.
+        const out = [[w.x - r - p.x, 0], [w.x + w.w + r - p.x, 0], [0, w.y - r - p.y], [0, w.y + w.h + r - p.y]];
+        out.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
+        p.x += out[0][0];
+        p.y += out[0][1];
+      }
+      continue;
+    }
     const ox = p.x - w.x;
     const oy = p.y - w.y;
     const d = Math.hypot(ox, oy);
-    const min = w.r + PLAYER.radius;
+    const min = w.r + r;
     if (d < min && d > 0) {
       p.x = w.x + (ox / d) * min;
       p.y = w.y + (oy / d) * min;
     }
   }
+}
+
+function movePlayer(run, dx, dy, dt, walls) {
+  const p = run.player;
+  const len = Math.hypot(dx, dy);
+  p.moving = len > 0;
+  if (p.moving) {
+    const speed = carrySpeed(p.weight);
+    p.x += (dx / len) * speed * dt;
+    p.y += (dy / len) * speed * dt;
+    p.facing = Math.atan2(dy, dx);
+    p.walk += speed * dt * 0.06;
+  }
+  pushOut(p, PLAYER.radius, walls);
   p.x = Math.max(FIELD.left + PLAYER.radius, Math.min(FIELD.right - PLAYER.radius, p.x));
   p.y = Math.max(FIELD.top + PLAYER.radius + 4, Math.min(FIELD.bottom - PLAYER.radius, p.y));
 }
 
-function snatchLoot(run, events) {
+function snatchLoot(run, events, walls) {
   const p = run.player;
   for (let i = run.loot.length - 1; i >= 0; i -= 1) {
     const l = run.loot[i];
-    if (Math.hypot(l.x - p.x, l.y - p.y) > PLAYER.radius + 20) continue;
-    const risky = nearBeam(run, l.x, l.y, glowRadius(p.weight) + UNDER_THE_BEAM.reach);
+    if (Math.hypot(l.x - p.x, l.y - p.y) > PLAYER.radius + 22) continue;
+    const risky = nearBeam(run, l.x, l.y, rattleRadius(p.weight) + UNDER_THE_BEAM.reach, walls);
     const value = risky ? l.value * UNDER_THE_BEAM.multiplier : l.value;
     p.carry.push({ kind: l.kind, value });
     p.weight += l.weight;
     run.snatches += 1;
     if (risky) run.risky += 1;
-    popup(run, l.x, l.y - 30, risky ? `+${value} UNDER THE BEAM x2` : `+${value}`, risky ? 'risk' : 'gold');
+    popup(run, l.x, l.y - 40, risky ? `+${dollars(value)}|UNDER THE BEAM x2` : `+${dollars(value)}`, risky ? 'risk' : 'gold');
     run.loot.splice(i, 1);
-    run.respawns.push({ kind: l.kind, at: run.time + RESPAWN_SECONDS });
+    run.respawns.push({ kind: l.kind, at: run.time + (l.kind === 'gold' ? GOLD_RESPAWN_SECONDS : RESPAWN_SECONDS) });
     run.shake = Math.max(run.shake, risky ? 0.35 : 0.15);
     events.value |= EV_SNATCH;
   }
 }
 
-function chewJelly(run, dt, events) {
-  const j = run.jelly;
+/**
+ * The vault drill: FULL keeps it running and it bores on its own timer, but twice a run it jams
+ * and someone has to stand at it (in the open, by the door) for a moment to kick it going again.
+ * When it breaks through, the vault door opens, the alarm jumps, and gold bags wait inside.
+ */
+function runDrill(run, dt, events) {
+  const d = run.drill;
   const p = run.player;
-  if (!j.ready) {
-    j.refill -= dt;
-    if (j.refill <= 0) {
-      j.ready = true;
-      j.chew = 0;
-    }
+  if (d.open) return;
+  if (d.jammed) {
+    if (Math.hypot(DRILL.x - p.x, DRILL.y - p.y) <= DRILL.kickRadius + PLAYER.radius) {
+      d.kick += dt;
+      events.value |= EV_KICK;
+      if (d.kick >= DRILL.kickSeconds) {
+        d.jammed = false;
+        d.kick = 0;
+        run.kicks += 1;
+        popup(run, DRILL.x, DRILL.y - 70, 'DRILL RUNNING', 'gold');
+      }
+    } else d.kick = Math.max(0, d.kick - dt);
     return;
   }
-  if (Math.hypot(j.x - p.x, j.y - p.y) > JELLY_CELL.r + PLAYER.radius + 14) return;
-  j.chew += dt;
-  events.value |= EV_CHEW;
-  if (j.chew < JELLY_CELL.chewSeconds) return;
-  j.ready = false;
-  j.refill = JELLY_CELL.refillSeconds;
-  p.carry.push({ kind: 'jelly', value: LOOT.jelly.value });
-  p.weight += LOOT.jelly.weight;
-  run.jellies += 1;
-  run.snatches += 1;
-  run.alarm += ALARM.jelly;
-  popup(run, j.x, j.y - 56, `+${LOOT.jelly.value} ROYAL JELLY!`, 'risk');
-  run.shake = 0.6;
-  run.flash = 0.5;
-  events.value |= EV_CRACK | EV_SNATCH;
+  d.progress = Math.min(1, d.progress + dt / DRILL.runSeconds);
+  if (d.jams.length > 0 && d.progress >= d.jams[0]) {
+    d.jams.shift();
+    d.jammed = true;
+    d.kick = 0;
+    run.alarm += ALARM.jam;
+    popup(run, DRILL.x, DRILL.y - 70, 'DRILL JAMMED!', 'close');
+    events.value |= EV_JAM;
+    return;
+  }
+  if (d.progress >= 1) {
+    d.open = true;
+    d.openedAt = run.time;
+    run.alarm += ALARM.vault;
+    for (let i = 0; i < VAULT_SPOTS.length; i += 1) placeLoot(run, 'gold');
+    popup(run, VAULT_DOOR.x - 60, VAULT_DOOR.y - 110, 'VAULT OPEN!', 'risk');
+    run.shake = 0.6;
+    run.flash = 0.5;
+    events.value |= EV_VAULT;
+  }
 }
 
 function bankHaul(run, events) {
   const p = run.player;
-  if (p.carry.length === 0 || Math.hypot(p.x - EXIT.x, p.y - EXIT.y) > EXIT.r) return;
+  if (p.carry.length === 0 || Math.hypot(p.x - VAN.x, p.y - VAN.y) > VAN.r) return;
   const value = carriedValue(p);
   run.banked += value;
-  popup(run, EXIT.x + 70, EXIT.y - 60, `+${value} BANKED`, 'bank');
+  popup(run, VAN.x + 60, VAN.y - 90, `+${dollars(value)}|IN THE VAN`, 'bank');
   p.carry = [];
   p.weight = 0;
   run.flash = Math.max(run.flash, 0.3);
   events.value |= EV_BANK;
 }
 
-function watchForPip(run, dt, events) {
+function watchForHalf(run, dt, events, walls) {
   const p = run.player;
-  const range = coneRange(run.patrol);
-  const pr = glowRadius(p.weight);
+  const pr = rattleRadius(p.weight);
   let seenBy = -1;
   let closest = Infinity;
-  run.wardens.forEach((w, i) => {
-    if (!w.active || !coneSees(w, range, p.x, p.y, pr, WAX_PILLARS)) return;
+  let range = CONE.range;
+  run.guards.forEach((w, i) => {
+    const r = coneRange(run.patrol, w.kind);
+    if (!w.active || !coneSees(w, r, p.x, p.y, pr, walls)) return;
     const d = Math.hypot(p.x - w.x, p.y - w.y);
     if (d < closest) {
       closest = d;
       seenBy = i;
+      range = r;
     }
   });
   const wasSeen = p.seenBy >= 0;
@@ -271,7 +346,7 @@ function watchForPip(run, dt, events) {
     p.peak = Math.max(p.peak, p.suspicion);
     if (p.suspicion >= 1) {
       p.suspicion = 1;
-      run.caughtBy = run.wardens[seenBy].name;
+      run.caughtBy = run.guards[seenBy].name;
       endRun(run, 'caught');
       run.shake = 1;
       run.flash = 1;
@@ -296,16 +371,16 @@ function endRun(run, reason) {
 }
 
 /**
- * Advance the run one fixed step with Pip pushed along (dx, dy) (each -1, 0 or 1). Returns the
+ * Advance the run one fixed step with HALF pushed along (dx, dy) (each -1, 0 or 1). Returns the
  * events of the step as EV_* bits (for sound, shake and the screenshots' timing).
  */
 export function stepRun(run, dx, dy, dt = STEP) {
   const events = { value: 0 };
   if (run.over) return 0;
   run.time += dt;
-  if (!run.swarmSounded && run.time >= ALARM.swarmAt) {
-    run.swarmSounded = true;
-    run.alarm += ALARM.swarm;
+  if (!run.responseCalled && run.time >= ALARM.responseAt) {
+    run.responseCalled = true;
+    run.alarm += ALARM.response;
   }
   run.patrol = patrolSpeed(run.time, run.alarm);
   const stage = patrolStage(run.patrol);
@@ -315,12 +390,13 @@ export function stepRun(run, dx, dy, dt = STEP) {
     popup(run, 640, 250, stage, 'stage');
     events.value |= EV_STAGE;
   }
-  moveWardens(run, dt);
-  movePlayer(run, dx, dy, dt);
-  snatchLoot(run, events);
-  chewJelly(run, dt, events);
+  const walls = wallsOf(run);
+  moveGuards(run, dt);
+  movePlayer(run, dx, dy, dt, walls);
+  snatchLoot(run, events, walls);
+  runDrill(run, dt, events);
   bankHaul(run, events);
-  watchForPip(run, dt, events);
+  watchForHalf(run, dt, events, walls);
   for (let i = run.respawns.length - 1; i >= 0; i -= 1) {
     if (run.time >= run.respawns[i].at) {
       placeLoot(run, run.respawns[i].kind);
@@ -352,12 +428,12 @@ export function carrying(run) {
 
 /** The rank a banked haul earns on the game-over screen. */
 export function rankFor(banked) {
-  if (banked >= 6000) return 'QUEEN OF THIEVES';
-  if (banked >= 4000) return 'HIVE ROBBER';
-  if (banked >= 2400) return 'COMB CRACKER';
-  if (banked >= 1000) return 'SUGAR RUNNER';
-  if (banked > 0) return 'CRUMB SNATCHER';
-  return 'EMPTY-HANDED';
+  if (banked >= 8000) return 'FULL MOON';
+  if (banked >= 5500) return 'VAULT BREAKER';
+  if (banked >= 3500) return 'SAFE HANDS';
+  if (banked >= 1800) return 'BAG RUNNER';
+  if (banked > 0) return 'PICKPOCKET';
+  return 'EMPTY VAN';
 }
 
 export { CONE, wallBlocks };
