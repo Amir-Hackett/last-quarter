@@ -1,10 +1,10 @@
 // The screenshot scenes behind ?shot=title|play|end (with &seed=N). Each plays the real rules
 // forward from a fresh seeded run, steered by the autopilot, and stops at a moment chosen by what
 // happened in it, so the same seed always gives the same frame.
-import { EV_CAUGHT, createRun, secondsLeft, stepRun } from './stealth-run.js';
+import { EV_CAUGHT, createRun, secondsLeft, stepRun, wallsOf } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
-import { WALLS, cameraFor } from './bank-floor.js';
-import { CONE, coneRange } from './guard-cones.js';
+import { VAN, WALLS, cameraFor } from './bank-floor.js';
+import { CONE, coneRange, conePolygon } from './guard-cones.js';
 
 const DECIDE_EVERY = 6;
 
@@ -18,6 +18,35 @@ function playUntil(run, stop, greed = 3, limitSeconds = 60) {
     frame += 1;
     if (stop(run, ev)) return true;
   }
+  return false;
+}
+
+/** Is (x, y) inside the polygon given as a flat [x0, y0, x1, y1, ...] list? */
+function inPolygon(pts, x, y) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+    const [xi, yi, xj, yj] = [pts[i], pts[i + 1], pts[j], pts[j + 1]];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** The distance from (x, y) to the nearest edge of the polygon. */
+function edgeDistance(pts, x, y) {
+  let best = Infinity;
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+    const [ax, ay, bx, by] = [pts[j], pts[j + 1], pts[i], pts[i + 1]];
+    const l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+    const u = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2));
+    best = Math.min(best, Math.hypot(x - ax - u * (bx - ax), y - ay - u * (by - ay)));
+  }
+  return best;
+}
+
+/** Do two beams overlap? (Any corner of one inside the other.) */
+function conesTouch(a, b) {
+  for (let i = 0; i < a.length; i += 2) if (inPolygon(b, a[i], a[i + 1])) return true;
+  for (let i = 0; i < b.length; i += 2) if (inPolygon(a, b[i], b[i + 1])) return true;
   return false;
 }
 
@@ -50,6 +79,14 @@ export function lateMoment(r) {
   if (others.some((w) => inView(w.x, w.y, -55))) return false;
   // Close enough to feel, never touching: at least 110 world px (about 170 on screen) to HALF.
   if (Math.min(...whole.map((w) => Math.hypot(w.x - p.x, w.y - p.y))) < 110) return false;
+  // The two guards' beams apart: they do not overlap.
+  const walls = wallsOf(r);
+  const [a, b] = whole.map((w) => conePolygon(w, coneRange(r.patrol, w.kind), walls, 18));
+  if (conesTouch(a, b)) return false;
+  // One beam just missing HALF, the other lying across the way to the van.
+  const across = (c) => { for (let k = 0; k <= 20; k += 1) if (inPolygon(c, p.x + ((VAN.x - p.x) * k) / 20, p.y + ((VAN.y - p.y) * k) / 20)) return true; return false; };
+  const missing = (c) => !inPolygon(c, p.x, p.y) && edgeDistance(c, p.x, p.y) < 90;
+  if (!((missing(a) && across(b)) || (missing(b) && across(a)))) return false;
   return r.loot.some((l) => l.kind === 'cash' && Math.hypot(l.x - p.x, l.y - p.y) < 190);
 }
 

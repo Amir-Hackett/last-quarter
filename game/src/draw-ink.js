@@ -246,8 +246,10 @@ export function createRenderer(canvas) {
     drawVan(ctx, 26, VAN.y - 120, 190, 240, t, { hurry });
     // CRESCENT watching the bay door; in the getaway they come to the van's open doors and wave
     // HALF in. FULL works the drill (or loads the vault once it's open).
-    const waving = secondsLeft(run) <= 15;
-    const crescent = waving ? { x: 300, y: 470 } : { x: 250, y: 196 };
+    // Until the getaway they keep to the dark corner of the bay; then they wave from the van's
+    // open doors, in its shadow, so the hall belongs to HALF and the guards.
+    const waving = secondsLeft(run) <= 10;
+    const crescent = waving ? { x: 214, y: 486 } : { x: 120, y: 176 };
     const full = run.drill.open ? { x: 1150, y: 330 } : { x: 1006, y: 346 };
     inkShadow(crescent.x, crescent.y, 60);
     inkShadow(full.x, full.y, 56);
@@ -353,12 +355,12 @@ export function createRenderer(canvas) {
     if (run.patrol >= 1.55 && !run.over) {
       for (const [bx, by] of [[330, FIELD.top + 8], [1066, FIELD.top + 8], [330, 712], [1066, 712]]) {
         const a = t * 5 + bx;
-        const g2 = ctx.createRadialGradient(bx, by, 4, bx, by, 150);
-        g2.addColorStop(0, `rgba(255,50,30,${0.45 + 0.3 * Math.sin(a)})`);
+        const g2 = ctx.createRadialGradient(bx, by, 4, bx, by, 100);
+        g2.addColorStop(0, `rgba(255,50,30,${0.3 + 0.2 * Math.sin(a)})`);
         g2.addColorStop(1, 'rgba(255,50,30,0)');
         ctx.fillStyle = g2;
         ctx.beginPath();
-        ctx.arc(bx, by, 150, 0, Math.PI * 2);
+        ctx.arc(bx, by, 100, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ff3b2a';
         ctx.beginPath();
@@ -417,8 +419,8 @@ export function createRenderer(canvas) {
     // ALARM and up, red spills in at the edges; in the last ten seconds it throbs.
     const left = secondsLeft(run);
     if ((left <= 10 || run.patrol >= 1.55) && !run.over) {
-      const pulse = left <= 10 ? 0.35 + 0.25 * Math.sin(t * 10) : 0.28 + 0.08 * Math.sin(t * 5);
-      const v = ctx.createRadialGradient(640, 408, 260, 640, 408, 760);
+      const pulse = left <= 10 ? 0.35 + 0.25 * Math.sin(t * 10) : 0.2 + 0.06 * Math.sin(t * 5);
+      const v = ctx.createRadialGradient(640, 408, 340, 640, 408, 760);
       v.addColorStop(0, 'rgba(255,40,20,0)');
       v.addColorStop(1, `rgba(255,40,20,${pulse})`);
       ctx.fillStyle = v;
