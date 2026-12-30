@@ -1,8 +1,8 @@
-// The title screen as one panel of a comic, lit by the guard's torch: a hard burst of white and
-// amber floods the frame from just behind HALF's shoulder, alarm red bleeds in from the left, and
-// both people are solid black ink cut out against it. HALF comes at the viewer chest-up, the
-// half-moon plate tilted, one fist on the strap; behind them the duffel has split and notes
-// stream through the light; the guard looms in, shouting, a glove one second from the strap.
+// The title screen as one panel of a comic: the open vault floods the frame with white and amber,
+// alarm red bleeds in from the left, and two people stand apart against it, painted in planes of
+// colour with black only in their shadows. HALF (charcoal-blue jacket, buckled strap, half-moon
+// plate) comes at the viewer chest-up; the guard (red-brown uniform, gold badge, a face mid-shout
+// lit from below) grips the split duffel's handle and aims his torch, its hard cone on the mask.
 import { drawPlateMask } from './cover-art.js';
 
 const INK = '#0b0705';
