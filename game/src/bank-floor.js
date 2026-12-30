@@ -5,8 +5,13 @@
 
 export const VIEW = { width: 1280, height: 720 };
 export const FIELD = { left: 0, top: 104, right: 1280, bottom: 720 };
-/** The follow camera: close in play, pulled back for the last 15 s so the route home shows. */
-export const CAMERA = { zoom: 2.0, getawayZoom: 1.55, pullFrom: 16, pullSeconds: 2, leanX: 430, lean: 0.65 };
+/**
+ * The camera: the whole floor, standing still, all minute. The floor (1280 x 616) was laid out
+ * for one screen, so at zoom 1 every guard, beam, bag and the van are always in view and nothing
+ * off the screen can catch HALF. getawayZoom equals zoom: no pull in the last quarter to throw
+ * off the player's aim. (The follow-and-pull machinery stays for any zoom above 1.)
+ */
+export const CAMERA = { zoom: 1, getawayZoom: 1, pullFrom: 16, pullSeconds: 2, leanX: 430, lean: 0.65 };
 
 /** Where the camera looks and how close, for a run at its current moment (shared by the renderer and the screenshot picker). */
 export function cameraFor(player, left) {
@@ -16,8 +21,10 @@ export function cameraFor(player, left) {
   const vw = VIEW.width / zoom;
   const vh = fh / zoom;
   const aimX = player.x * (1 - CAMERA.lean * pull) + CAMERA.leanX * CAMERA.lean * pull;
-  const cx = Math.max(vw / 2 - 90, Math.min(VIEW.width - vw / 2 + 90, aimX));
-  const cy = Math.max(FIELD.top + vh / 2 - 70, Math.min(VIEW.height - vh / 2 + 70, player.y));
+  // The view stays on the floor: no band of ink past the building at any zoom.
+  const clamp = (v, lo, hi) => (lo >= hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  const cx = clamp(aimX, vw / 2, VIEW.width - vw / 2);
+  const cy = clamp(player.y, FIELD.top + vh / 2, VIEW.height - vh / 2);
   return { pull, zoom, cx, cy, vw, vh, fh };
 }
 
