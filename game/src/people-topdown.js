@@ -203,7 +203,16 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
   const py = fx;
   boots(ctx, x, y, f, s, walk, moving, '#15120f');
   // Duffels on the back, swelling with the haul.
-  if (bags > 0) {
+  if (bags > 0 && rim) {
+    // HALF's silhouette is the pile, as on the title: one more bag for every bit of weight, fanning
+    // out behind and over both shoulders, so the shape grows with the greed.
+    const PILE = [[0.5, 0], [0.62, -0.5], [0.62, 0.5], [1.02, -0.26], [1.02, 0.3], [1.38, 0.02]];
+    const n = Math.min(PILE.length, Math.ceil(bags / 1.2));
+    for (let i = n - 1; i >= 0; i -= 1) {
+      const [back, side] = PILE[i];
+      duffelFromAbove(ctx, x - fx * back * s + px * side * s, y - fy * back * s + py * side * s, f + Math.PI / 2 + side * 0.5, s * 0.92, s * 0.52, bagKinds[i] ?? 'cash', true, bagTone);
+    }
+  } else if (bags > 0) {
     const n = Math.min(3, Math.ceil(bags / 2.4));
     for (let i = n - 1; i >= 0; i -= 1) {
       const w = s * (0.86 + Math.min(4, bags) * 0.05);
@@ -265,12 +274,12 @@ export function drawGuardFromAbove(ctx, x, y, heading, look, s, opts = {}) {
   boots(ctx, x, y, heading, s, walk, true, '#0f1116');
   // The free arm swinging at the side, clear of the coat.
   const sw = Math.sin(walk * 2) * s * 0.22;
-  arm(ctx, x - px * s * 0.56, y - py * s * 0.56, x - px * s * 0.74 + fx * (s * 0.12 + sw), y - py * s * 0.74 + fy * (s * 0.12 + sw), s, '#26314d', '#1a1a1a');
+  arm(ctx, x - px * s * 0.4, y - py * s * 0.4, x - px * s * 0.5 + fx * (s * 0.12 + sw), y - py * s * 0.5 + fy * (s * 0.12 + sw), s, '#26314d', '#1a1a1a');
   // The torch arm, out toward the look.
   const lx = Math.cos(look);
   const ly = Math.sin(look);
-  const sx = x + px * s * 0.52;
-  const sy = y + py * s * 0.52;
+  const sx = x + px * s * 0.38;
+  const sy = y + py * s * 0.38;
   const hx = x + lx * s * 0.82 + px * s * 0.2;
   const hy = y + ly * s * 0.82 + py * s * 0.2;
   arm(ctx, sx, sy, hx, hy, s, '#26314d', '#1a1a1a');
@@ -288,10 +297,11 @@ export function drawGuardFromAbove(ctx, x, y, heading, look, s, opts = {}) {
   ctx.fill();
   ctx.restore();
   // Shoulders: a dark-blue uniform, red epaulettes (brighter, bigger under the alarm).
-  shaded(ctx, () => ell(ctx, x, y, s * 0.34, s * 0.66, heading), '#2c3858', heading, x, y, Math.max(2.5, s * 0.08));
+  // Slim: a narrow dark body, so a guard can never be mistaken for HALF's pile of bags.
+  shaded(ctx, () => ell(ctx, x, y, s * 0.24, s * 0.5, heading), '#1f2944', heading, x, y, Math.max(2.5, s * 0.08));
   for (const side of [-1, 1]) {
     ctx.fillStyle = alarm ? '#ff3b2a' : '#d8322a';
-    ell(ctx, x + px * side * s * 0.46, y + py * side * s * 0.46, s * (alarm ? 0.13 : 0.11), s * 0.08, heading);
+    ell(ctx, x + px * side * s * 0.36, y + py * side * s * 0.36, s * (alarm ? 0.13 : 0.11), s * 0.08, heading);
     ctx.fill();
   }
   // The cap: crown, badge, and the peak toward the look.

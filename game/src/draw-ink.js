@@ -5,7 +5,7 @@ import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVault
 import { CONE, coneRange, conePolygon } from './guard-cones.js';
 import { CASH, drawCrewFromAbove, drawGuardFromAbove, drawLootFromAbove } from './people-topdown.js';
 import { drawArrestPhoto } from './cover-art.js';
-import { drawBlazeTitle } from './cover-blaze.js';
+import { drawGreedTitle, duffel } from './cover-greed.js';
 import { DRILL, FIELD, GUARDS, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, cameraFor } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
@@ -501,8 +501,8 @@ export function createRenderer(canvas) {
   function drawTitle(run, t) {
     // The panel: torch burst, HALF and the guard in black ink, the notes in the air, the
     // lettering, the hook along the bottom. Then the one key prompt.
-    drawBlazeTitle(ctx, VIEW.width, VIEW.height, t);
-    keyButton(1062, 600, 'PRESS SPACE', t);
+    drawGreedTitle(ctx, VIEW.width, VIEW.height, t);
+    keyButton(1072, 640, 'PRESS SPACE', t);
   }
 
   /** The one bright key prompt, used on the title and on game over. */
@@ -559,7 +559,7 @@ export function createRenderer(canvas) {
    */
   function drawGameOver(run, best, isNewBest, t, since = 1) {
     drawWorld(run, t);
-    ctx.fillStyle = 'rgba(16,9,4,0.8)';
+    ctx.fillStyle = 'rgba(8,12,22,0.84)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     const caught = run.endReason === 'caught';
     // The arrest photo: HALF in the plate under a hard flash, the height chart behind, the
@@ -569,11 +569,11 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.beginPath();
     ctx.rect(photo.x, photo.y, photo.w, photo.h);
-    ctx.fillStyle = '#7a6c58';
+    ctx.fillStyle = '#4c5874';
     ctx.fill();
     ctx.clip();
     // Height chart: ruled lines with feet marked.
-    ctx.strokeStyle = 'rgba(30,22,14,0.45)';
+    ctx.strokeStyle = 'rgba(10,16,32,0.5)';
     ctx.lineWidth = 3;
     for (let i = 0; i < 17; i += 1) {
       const y = photo.y + 30 + i * 40;
@@ -581,16 +581,21 @@ export function createRenderer(canvas) {
       ctx.moveTo(photo.x, y);
       ctx.lineTo(photo.x + (i % 2 ? 44 : photo.w), y);
       ctx.stroke();
-      if (i % 2 === 0) outlinedText(ctx, `${7 - i / 2}'`, photo.x + photo.w - 14, y - 6, 20, 'rgba(30,22,14,0.7)', { align: 'right', width: 0.1 });
+      if (i % 2 === 0) outlinedText(ctx, `${7 - i / 2}'`, photo.x + photo.w - 14, y - 6, 20, 'rgba(10,16,32,0.75)', { align: 'right', width: 0.1 });
     }
-    // The flash: a hard white burst on the wall behind, falling off fast.
-    const g = ctx.createRadialGradient(fx + 50, 230, 10, fx + 30, 270, 520);
-    g.addColorStop(0, 'rgba(255,255,250,1)');
-    g.addColorStop(0.3, 'rgba(255,240,205,0.7)');
-    g.addColorStop(0.7, 'rgba(255,210,140,0.2)');
-    g.addColorStop(1, 'rgba(0,0,0,0.25)');
+    // The flash: a hard amber-white burst on the wall behind, falling off fast. It flares when the
+    // flash fires (every 2.4 s) — on the wall only, so HALF stays hard black and bone white.
+    const pop = Math.max(0, 1 - (since % 2.4) / 0.35);
+    const g = ctx.createRadialGradient(fx + 50, 230, 10, fx + 30, 270, 520 + 120 * pop);
+    g.addColorStop(0, 'rgba(255,252,236,1)');
+    g.addColorStop(0.3, `rgba(255,214,140,${0.75 + 0.25 * pop})`);
+    g.addColorStop(0.7, `rgba(255,181,46,${0.25 + 0.3 * pop})`);
+    g.addColorStop(1, 'rgba(6,10,20,0.35)');
     ctx.fillStyle = g;
     ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
+    // The floor of the booking room, the haul dumped round HALF's feet: bags and loose notes.
+    ctx.fillStyle = '#1a2236';
+    ctx.fillRect(photo.x, 600, photo.w, photo.h);
     // The hard shadow the flash throws on the wall, behind and to the left, then HALF.
     ctx.save();
     ctx.filter = 'brightness(0)';
@@ -598,18 +603,26 @@ export function createRenderer(canvas) {
     drawArrestPhoto(ctx, fx - 50, 452, 1.1, caught);
     ctx.restore();
     drawArrestPhoto(ctx, fx, 440, 1.1, caught);
-    // The flash going off: a white pop over the photo, then a fast fade; again every 2.4 s.
-    const pop = Math.max(0, 1 - (since % 2.4) / 0.35);
-    if (pop > 0) {
-      ctx.fillStyle = `rgba(255,255,248,${pop * 0.5})`;
-      ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
+    for (const [bx, by, rx, rot, leak] of [[86, 560, 74, -0.25, true], [520, 566, 70, 0.3, false], [150, 640, 86, 0.08, false], [470, 644, 90, -0.1, true]]) duffel(ctx, bx, by, rx, rx * 0.5, rot, leak);
+    for (let i = 0; i < 9; i += 1) {
+      ctx.save();
+      ctx.translate(200 + ((i * 131) % 230), 600 + ((i * 47) % 70));
+      ctx.rotate(i * 1.3);
+      ctx.fillStyle = CASH;
+      ctx.fillRect(-17, -9, 34, 18);
+      ctx.fillStyle = '#f2fff6';
+      ctx.fillRect(-4, -9, 8, 18);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-17, -9, 34, 18);
+      ctx.restore();
     }
     ctx.restore();
     // The flashgun itself, top right of the photo, its star bigger while it fires.
     const star = 26 + 60 * pop;
     ctx.save();
     ctx.translate(photo.x + photo.w - 54, photo.y + 54);
-    ctx.fillStyle = `rgba(255,255,240,${0.6 + 0.4 * pop})`;
+    ctx.fillStyle = `rgba(255,${200 + 55 * pop},${110 + 130 * pop},${0.7 + 0.3 * pop})`;
     ctx.beginPath();
     for (let k = 0; k < 16; k += 1) {
       const r = k % 2 ? star * 0.3 : star;
@@ -642,7 +655,7 @@ export function createRenderer(canvas) {
     ctx.restore();
     // Tiles.
     const tile = (x, y, w, h, label, value, color, size) => {
-      ctx.fillStyle = '#2a190b';
+      ctx.fillStyle = '#141c2e';
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, 16);
       ctx.fill();

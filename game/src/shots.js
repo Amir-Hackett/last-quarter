@@ -24,7 +24,7 @@ function playUntil(run, stop, greed = 3, limitSeconds = 60) {
 /** Is this frame the late, readable moment the play screenshot wants? */
 export function lateMoment(r) {
   const p = r.player;
-  if (r.over || r.patrol < 2.002 || secondsLeft(r) > 14 || secondsLeft(r) < 6 || p.weight < 3 || p.suspicion > 0.3) return false;
+  if (r.over || r.patrol < 1.55 || secondsLeft(r) > 24 || secondsLeft(r) < 6 || p.weight < 3 || p.suspicion > 0.3) return false;
   if (p.y < 240 || p.y > 600 || p.x < 420 || p.x > 900) return false;
   const cam = cameraFor(p, secondsLeft(r));
   const inView = (x, y, m) => Math.abs(x - cam.cx) < cam.vw / 2 - m && Math.abs(y - cam.cy) < cam.vh / 2 - m;
@@ -33,9 +33,13 @@ export function lateMoment(r) {
   const whole = r.guards.filter((w) => {
     if (!w.active || w.kind === 'camera') return false;
     const range = coneRange(r.patrol, w.kind);
-    return [0, -CONE.halfAngle, CONE.halfAngle].every((d) => inView(w.x + Math.cos(w.look + d) * range, w.y + Math.sin(w.look + d) * range, 12)) && inView(w.x, w.y, 30);
+    return [0, -CONE.halfAngle, CONE.halfAngle].every((d) => inView(w.x + Math.cos(w.look + d) * range, w.y + Math.sin(w.look + d) * range, 12)) && inView(w.x, w.y, 60);
   });
-  if (whole.length < 2) return false;
+  if (whole.length !== 2) return false;
+  // Nobody else on screen, not even cut off at the edge: two guards, two beams, clear floor.
+  const others = r.guards.filter((w) => w.active && w.kind !== 'camera' && !whole.includes(w));
+  if (others.some((w) => inView(w.x, w.y, -95))) return false;
+  if (Math.min(...whole.map((w) => Math.hypot(w.x - p.x, w.y - p.y))) < 170) return false;
   return r.loot.some((l) => l.kind === 'cash' && Math.hypot(l.x - p.x, l.y - p.y) < 190);
 }
 
