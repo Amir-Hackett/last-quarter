@@ -76,6 +76,8 @@ export const GUARDS = [
   },
   {
     name: 'SGT. RAINES', kind: 'patrol', speed: 96, amp: 0.4, rate: 2.2, joins: 1.85,
-    route: [{ x: 1040, y: 150 }, { x: 1040, y: 680 }, { x: 930, y: 680 }, { x: 930, y: 150 }],
+    // The response sergeant holds the vault room: up and down behind the vault wall, so a late
+    // grab from the vault is the riskiest thing on the floor.
+    route: [{ x: 1196, y: 170 }, { x: 1196, y: 660 }],
   },
 ];

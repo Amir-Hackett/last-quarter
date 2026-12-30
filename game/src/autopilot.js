@@ -8,10 +8,11 @@ import { wallBlocks } from './guard-cones.js';
 const MOVES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** Where the pilot wants to go: the van when laden or late, the drill when it jams, else the nearest loot. */
-export function pilotGoal(run, greed = 3) {
+export function pilotGoal(run, greed = 3, toTheWire = false) {
   const p = run.player;
   const toVan = Math.hypot(p.x - VAN.x, p.y - VAN.y);
-  if (p.carry.length > 0 && (p.weight >= greed || secondsLeft(run) < 2.5 + toVan / 110)) return { x: VAN.x, y: VAN.y };
+  // toTheWire: too greedy to watch the clock, still grabbing as the shutter comes down.
+  if (p.carry.length > 0 && (p.weight >= greed || (!toTheWire && secondsLeft(run) < 2.5 + toVan / 110))) return { x: VAN.x, y: VAN.y };
   let best = null;
   let bestD = Infinity;
   for (const l of run.loot) {
@@ -59,9 +60,9 @@ function steerPoint(p, goal, walls) {
 }
 
 /** The careful pilot's move (dx, dy) for this moment. */
-export function carefulMove(run, greed = 3, lookahead = 40) {
+export function carefulMove(run, greed = 3, lookahead = 40, toTheWire = false) {
   const p = run.player;
-  const aim = steerPoint(p, pilotGoal(run, greed), wallsOf(run));
+  const aim = steerPoint(p, pilotGoal(run, greed, toTheWire), wallsOf(run));
   let best = MOVES[0];
   let bestCost = Infinity;
   for (const m of MOVES) {
