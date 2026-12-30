@@ -12,7 +12,7 @@ export const STEP = 1 / 60;
 /**
  * Patrol speed: the one number the HUD shows as PATROL xN.NN. Every guard's walking and sweeping
  * speed is multiplied by it. It climbs 0.016 a second, plus alarm bumps (a jammed drill, the vault
- * opening, close calls, the response call at 50 s). Its stage is named from the number alone, and
+ * opening, close calls, the response call at 45 s). Its stage is named from the number alone, and
  * each stage changes the floor: SUSPICIOUS torches on and PIKE arrives, ALARM cameras pan faster,
  * FULL RESPONSE brings SGT. RAINES and the loading-bay shutter starts to close.
  */
@@ -41,7 +41,8 @@ export const LOOT = {
 export const PLAYER = { radius: 24, speed: 250, slowPerWeight: 0.085, minSpeedShare: 0.4, rattlePerWeight: 6 };
 export const UNDER_THE_BEAM = { reach: 52, multiplier: 2 };
 export const SUSPICION = { fill: 2.6, drain: 1.3, closeCall: 0.3 };
-const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 50, response: 0.15 };
+// The response is called at 45 s: the last quarter of the minute is the full response.
+const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 45, response: 0.15 };
 const CASH_ON_FLOOR = 5;
 const DUFFELS_ON_FLOOR = 2;
 const RESPAWN_SECONDS = 2.2;

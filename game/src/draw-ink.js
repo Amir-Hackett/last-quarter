@@ -15,9 +15,10 @@ const STAGE_COLOR = { QUIET: '#ffd45e', SUSPICIOUS: '#ffab2e', ALARM: '#ff7a22',
 
 /** The hall's stone tiles, the bay's concrete with hazard paint, the vault's steel plate. */
 function floorTiles(ctx, w, h, lit) {
-  // A cool mid-tone stone at night, so black figures and amber light both stand out on it.
-  const a = lit ? '#ffd67e' : '#5d6979';
-  const b = lit ? '#f7c96a' : '#566272';
+  // Teal-green banking-hall marble under the night lights, light enough that black figures and
+  // amber beams both stand out on it.
+  const a = lit ? '#ffd67e' : '#6f8f96';
+  const b = lit ? '#f7c96a' : '#66868e';
   for (let y = 0; y < h; y += TILE) {
     for (let x = 0; x < w; x += TILE) {
       ctx.fillStyle = ((x + y) / TILE) % 2 ? a : b;
@@ -324,13 +325,13 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
     // HALF is the brightest figure on the floor: a soft pool of pale light under the body.
-    const back = ctx.createRadialGradient(p.x, p.y, 16, p.x, p.y, 96);
-    back.addColorStop(0, 'rgba(245,248,255,0.7)');
-    back.addColorStop(0.5, 'rgba(225,236,255,0.32)');
+    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 104);
+    back.addColorStop(0, 'rgba(250,252,255,0.85)');
+    back.addColorStop(0.55, 'rgba(232,242,255,0.45)');
     back.addColorStop(1, 'rgba(225,236,255,0)');
     ctx.fillStyle = back;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 96, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 104, 0, Math.PI * 2);
     ctx.fill();
     drawCrewFromAbove(ctx, p.x, p.y, p.facing, 68 + 12 * pull, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
     if (p.suspicion > 0) {
