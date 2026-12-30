@@ -40,9 +40,13 @@ export const LOOT = {
 };
 export const PLAYER = { radius: 24, speed: 250, slowPerWeight: 0.085, minSpeedShare: 0.4, rattlePerWeight: 6 };
 export const UNDER_THE_BEAM = { reach: 52, multiplier: 2 };
-export const SUSPICION = { fill: 2.6, drain: 1.3, closeCall: 0.3 };
-// The response is called at 45 s: the last quarter of the minute is the full response.
-const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 45, response: 0.15 };
+// With the whole floor in view the player sees every beam coming, so a beam that catches them
+// now takes 0.6-1.3 s to fill (was 0.2-0.5 s, shorter than a person's reaction): time to see the
+// meter climb and break away.
+export const SUSPICION = { fill: 1.0, drain: 1.3, closeCall: 0.3 };
+// The response is called at 45 s: the last quarter of the minute is the full response, and the
+// call itself is a hard jump in the patrol speed so the last quarter is the tensest.
+const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 45, response: 0.45 };
 const CASH_ON_FLOOR = 5;
 const DUFFELS_ON_FLOOR = 2;
 const RESPAWN_SECONDS = 2.2;

@@ -4,7 +4,7 @@
 import { EV_CAUGHT, createRun, secondsLeft, stepRun, wallsOf } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
 import { VAN, WALLS, cameraFor } from './bank-floor.js';
-import { CONE, coneRange, conePolygon } from './guard-cones.js';
+import { coneRange, conePolygon } from './guard-cones.js';
 
 const DECIDE_EVERY = 6;
 
@@ -55,38 +55,33 @@ export function lateMoment(r) {
   const p = r.player;
   // FULL RESPONSE, under 15 s left, a full bag, not yet spotted.
   if (r.over || r.patrol < 1.85 || secondsLeft(r) > 15 || secondsLeft(r) < 5 || p.weight < 3 || p.suspicion > 0.3) return false;
-  // HALF on clear floor: no wall, counter or column within 50 px (about 77 px on screen at the
-  // getaway zoom), so nothing dark stands behind the figure.
+  // HALF on clear floor: no wall, counter or column within 50 px, so nothing dark stands behind
+  // the figure.
   if (WALLS.some((w) => Math.hypot(Math.max(w.x - p.x, 0, p.x - (w.x + w.w)), Math.max(w.y - p.y, 0, p.y - (w.y + w.h))) < 50)) return false;
   // Out on the hall floor, well clear of the dark loading bay, the shutter and the van.
   if (p.y < 170 || p.y > 660 || p.x < 540 || p.x > 1000) return false;
+  // The camera now shows the whole floor, so every guard is in the picture: the moment must read
+  // with all of them. HALF near the middle of the frame, found first.
   const cam = cameraFor(p, secondsLeft(r));
-  const inView = (x, y, m) => Math.abs(x - cam.cx) < cam.vw / 2 - m && Math.abs(y - cam.cy) < cam.vh / 2 - m;
-  if (Math.abs(p.x - cam.cx) > cam.vw * 0.3 || Math.abs(p.y - cam.cy) > cam.vh * 0.32) return false;
-  // Two guards with their whole beam inside the frame: the torch and both far corners of the wedge.
-  const whole = r.guards.filter((w) => {
-    if (!w.active || w.kind === 'camera') return false;
-    const range = coneRange(r.patrol, w.kind);
-    return [0, -CONE.halfAngle, CONE.halfAngle].every((d) => inView(w.x + Math.cos(w.look + d) * range, w.y + Math.sin(w.look + d) * range, 12)) && inView(w.x, w.y, 60);
-  });
-  if (whole.length !== 2) return false;
-  // Two separate guards, two separate beams, not one knot of bodies.
-  // (150 world px is about 230 px on screen at the getaway zoom: two figures, clearly apart.)
-  if (Math.hypot(whole[0].x - whole[1].x, whole[0].y - whole[1].y) < 150) return false;
-  // Nobody else on screen, not even cut off at the edge: two guards, two beams, clear floor.
-  const others = r.guards.filter((w) => w.active && w.kind !== 'camera' && !whole.includes(w));
-  // (55 world px outside the frame keeps the whole figure, about 25 px round, out of sight.)
-  if (others.some((w) => inView(w.x, w.y, -55))) return false;
-  // Close enough to feel, never touching: at least 110 world px (about 170 on screen) to HALF.
-  if (Math.min(...whole.map((w) => Math.hypot(w.x - p.x, w.y - p.y))) < 110) return false;
-  // The two guards' beams apart: they do not overlap.
+  if (Math.abs(p.x - cam.cx) > cam.vw * 0.25 || Math.abs(p.y - cam.cy) > cam.vh * 0.3) return false;
+  const guards = r.guards.filter((w) => w.active && w.kind !== 'camera');
+  // Close enough to feel, never touching: no guard within 110 px of HALF, and the guards spread
+  // over the floor (at least 150 px apart), not one knot of bodies.
+  if (guards.some((w) => Math.hypot(w.x - p.x, w.y - p.y) < 110)) return false;
+  for (let i = 0; i < guards.length; i += 1) {
+    for (let j = i + 1; j < guards.length; j += 1) if (Math.hypot(guards[i].x - guards[j].x, guards[i].y - guards[j].y) < 150) return false;
+  }
+  // Every beam separate: no two overlap, so each reads as its own threat.
   const walls = wallsOf(r);
-  const [a, b] = whole.map((w) => conePolygon(w, coneRange(r.patrol, w.kind), walls, 18));
-  if (conesTouch(a, b)) return false;
-  // One beam just missing HALF, the other lying across the way to the van.
+  const beams = guards.map((w) => conePolygon(w, coneRange(r.patrol, w.kind), walls, 18));
+  for (let i = 0; i < beams.length; i += 1) {
+    for (let j = i + 1; j < beams.length; j += 1) if (conesTouch(beams[i], beams[j])) return false;
+  }
+  // One beam just missing HALF, another lying across the way to the van.
   const across = (c) => { for (let k = 0; k <= 20; k += 1) if (inPolygon(c, p.x + ((VAN.x - p.x) * k) / 20, p.y + ((VAN.y - p.y) * k) / 20)) return true; return false; };
   const missing = (c) => !inPolygon(c, p.x, p.y) && edgeDistance(c, p.x, p.y) < 90;
-  if (!((missing(a) && across(b)) || (missing(b) && across(a)))) return false;
+  if (beams.some((c) => inPolygon(c, p.x, p.y))) return false;
+  if (!beams.some((a, i) => missing(a) && beams.some((b, j) => j !== i && across(b)))) return false;
   return r.loot.some((l) => l.kind === 'cash' && Math.hypot(l.x - p.x, l.y - p.y) < 190);
 }
 
@@ -97,9 +92,10 @@ export function lateMoment(r) {
 export function stageShot(name, seed) {
   const run = createRun(seed);
   if (name === 'play') {
-    // The job's one clear moment, late: FULL RESPONSE with the patrol above x2, the camera pulled
-    // back for the getaway, two torch beams whole on screen, HALF between them with a full bag and
-    // cash within reach. Found by replaying the seed and taking the first frame that has it all;
+    // The job's one clear moment, late: FULL RESPONSE with the patrol above x2, the whole floor in
+    // view as the player sees it, every guard apart with its own beam, one beam just missing HALF
+    // and another across the way to the van, HALF near the middle with a full bag and cash within
+    // reach. Found by replaying the seed and taking the first frame that has it all;
     // the replay is deterministic, so the frame always is.
     // The pilot works carefully for 40 s, then gets greedy: it stops watching the clock and stays
     // out on the floor under the full response, banking only at six bags' weight.
