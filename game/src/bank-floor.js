@@ -71,7 +71,8 @@ export const GUARDS = [
   },
   {
     name: 'VOSS', kind: 'patrol', speed: 70, amp: 0.45, rate: 1.7, joins: 0,
-    route: [{ x: 990, y: 650 }, { x: 380, y: 650 }, { x: 380, y: 560 }, { x: 990, y: 560 }],
+    // The upper line clears the columns by the larger drawn body (y 574, was 560).
+    route: [{ x: 990, y: 650 }, { x: 380, y: 650 }, { x: 380, y: 574 }, { x: 990, y: 574 }],
   },
   {
     name: 'CAM 2', kind: 'camera', speed: 0, amp: 0.85, rate: 0.8, joins: 0, base: 0.55,
@@ -79,12 +80,13 @@ export const GUARDS = [
   },
   {
     name: 'PIKE', kind: 'patrol', speed: 80, amp: 0.55, rate: 1.4, joins: 1.25,
-    route: [{ x: 960, y: 412 }, { x: 420, y: 412 }, { x: 420, y: 440 }, { x: 960, y: 440 }],
+    // Clear of the columns' tops by the larger drawn body (y 400/426, was 412/440).
+    route: [{ x: 960, y: 400 }, { x: 420, y: 400 }, { x: 420, y: 426 }, { x: 960, y: 426 }],
   },
   {
     name: 'SGT. RAINES', kind: 'patrol', speed: 96, amp: 0.4, rate: 2.2, joins: 1.85,
     // The response sergeant holds the vault room: up and down behind the vault wall, so a late
     // grab from the vault is the riskiest thing on the floor.
-    route: [{ x: 1196, y: 170 }, { x: 1196, y: 660 }],
+    route: [{ x: 1206, y: 170 }, { x: 1206, y: 660 }],
   },
 ];
