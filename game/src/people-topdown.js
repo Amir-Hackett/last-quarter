@@ -152,15 +152,16 @@ export function drawLootFromAbove(ctx, x, y, kind, s, t = 0) {
   // A pool of the cash's own green glow under it, ringed, strong enough to pick out at the
   // whole-floor view and at thumbnail size.
   const g = ctx.createRadialGradient(x, y, 0, x, y, s * 2);
-  g.addColorStop(0, 'rgba(70,240,140,0.6)');
-  g.addColorStop(0.6, 'rgba(70,240,140,0.3)');
+  g.addColorStop(0, 'rgba(70,240,140,0.45)');
+  g.addColorStop(0.6, 'rgba(70,240,140,0.2)');
   g.addColorStop(1, 'rgba(70,240,140,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(x, y, s * 2, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(150,255,190,0.8)';
-  ctx.lineWidth = 3;
+  // Thinner and dimmer than HALF's ring, so the player stays the first thing found.
+  ctx.strokeStyle = 'rgba(150,255,190,0.5)';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.arc(x, y, s * 1.3, 0, Math.PI * 2);
   ctx.stroke();

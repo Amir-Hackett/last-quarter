@@ -4,7 +4,7 @@
 import { EV_CAUGHT, createRun, secondsLeft, stepRun, wallsOf } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
 import { VAN, WALLS, cameraFor } from './bank-floor.js';
-import { coneRange, conePolygon } from './guard-cones.js';
+import { coneRange, conePolygon, wallBlocks } from './guard-cones.js';
 
 const DECIDE_EVERY = 6;
 
@@ -71,9 +71,13 @@ export function lateMoment(r) {
   for (let i = 0; i < guards.length; i += 1) {
     for (let j = i + 1; j < guards.length; j += 1) if (Math.hypot(guards[i].x - guards[j].x, guards[i].y - guards[j].y) < 150) return false;
   }
-  // Every beam separate: no two overlap, so each reads as its own threat.
+  // A tall pile on the back.
+  if (p.weight < 4.5) return false;
+  // Every cone separate, the ceiling camera's included: no two overlap, so each reads as its own threat.
   const walls = wallsOf(r);
-  const beams = guards.map((w) => conePolygon(w, coneRange(r.patrol, w.kind), walls, 18));
+  const beams = r.guards.filter((w) => w.active).map((w) => conePolygon(w, coneRange(r.patrol, w.kind), walls, 18));
+  // The way to the van plainly open: a straight line from HALF through the shutter gap, no wall on it.
+  if (wallBlocks(p.x, p.y, VAN.x, VAN.y, walls)) return false;
   for (let i = 0; i < beams.length; i += 1) {
     for (let j = i + 1; j < beams.length; j += 1) if (conesTouch(beams[i], beams[j])) return false;
   }
@@ -82,7 +86,8 @@ export function lateMoment(r) {
   const missing = (c) => !inPolygon(c, p.x, p.y) && edgeDistance(c, p.x, p.y) < 90;
   if (beams.some((c) => inPolygon(c, p.x, p.y))) return false;
   if (!beams.some((a, i) => missing(a) && beams.some((b, j) => j !== i && across(b)))) return false;
-  return r.loot.some((l) => l.kind === 'cash' && Math.hypot(l.x - p.x, l.y - p.y) < 190);
+  // Little loot round HALF, so nothing competes with the figure: at most one piece within 200 px.
+  return r.loot.filter((l) => Math.hypot(l.x - p.x, l.y - p.y) < 200).length <= 1;
 }
 
 /**

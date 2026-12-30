@@ -324,6 +324,15 @@ export function createRenderer(canvas) {
     // The drill's progress lives on the drill, not in a popup.
     if (run.drill.jammed) outlinedText(ctx, 'JAMMED', DRILL.x, DRILL.y + 72, 26, RED, { align: 'center', width: 7 });
     else if (!run.drill.open) outlinedText(ctx, `DRILL ${Math.floor(run.drill.progress * 100)}%`, DRILL.x, DRILL.y + 66, 18, PAPER, { align: 'center', width: 5 });
+    // The floor a little darker away from HALF, so at the whole-floor view the eye lands on them.
+    {
+      const pl = run.player;
+      const dim = ctx.createRadialGradient(pl.x, pl.y, 120, pl.x, pl.y, 300);
+      dim.addColorStop(0, 'rgba(6,10,20,0)');
+      dim.addColorStop(1, 'rgba(6,10,20,0.2)');
+      ctx.fillStyle = dim;
+      ctx.fillRect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
+    }
     for (const l of run.loot) {
       const bob = Math.sin(t * 3 + l.id) * 2;
       drawLootFromAbove(ctx, l.x, l.y + bob * 0.3, l.kind, l.kind === 'cash' ? 31 : 34, t);
@@ -341,14 +350,23 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
     // HALF is the brightest figure on the floor: a soft pool of pale light under the body.
-    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 104);
-    back.addColorStop(0, 'rgba(250,252,255,0.85)');
-    back.addColorStop(0.55, 'rgba(232,242,255,0.45)');
+    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 128);
+    back.addColorStop(0, 'rgba(250,252,255,0.95)');
+    back.addColorStop(0.5, 'rgba(232,242,255,0.6)');
     back.addColorStop(1, 'rgba(225,236,255,0)');
     ctx.fillStyle = back;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 104, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 128, 0, Math.PI * 2);
     ctx.fill();
+    // A bold ring round HALF, ink outside white, the one hard outline of its kind on the floor.
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = INK;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 60, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = '#f4f8ff';
+    ctx.stroke();
     drawCrewFromAbove(ctx, p.x, p.y, p.facing, 68 + 12 * pull, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
     if (p.suspicion > 0) {
       ctx.strokeStyle = INK;
