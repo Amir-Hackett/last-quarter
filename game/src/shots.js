@@ -3,6 +3,7 @@
 // happened in it, so the same seed always gives the same frame.
 import { EV_CAUGHT, createRun, stepRun } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
+import { DRILL } from './bank-floor.js';
 
 const DECIDE_EVERY = 6;
 
@@ -26,15 +27,26 @@ function playUntil(run, stop, greed = 3, limitSeconds = 60) {
 export function stageShot(name, seed) {
   const run = createRun(seed);
   if (name === 'play') {
-    // Late in the job: the first snatch under a beam after 40 s, with the popup still rising.
-    let found = false;
-    const stopAt = (r) => {
-      if (found) return r.popups.some((p) => p.tone === 'risk' && p.age > 0.32);
-      const clear = r.guards.every((w) => !w.active || Math.hypot(w.x - r.player.x, w.y - r.player.y) > 130);
-      if (r.time > 40 && r.popups.some((p) => p.tone === 'risk' && p.age < 0.05) && r.player.suspicion < 0.2 && clear) found = true;
+    // The job's one clear moment: HALF heavy with bags, slipping past the edge of a torch beam,
+    // with FULL on the drill in the same frame. Found by replaying the seed and taking the first
+    // frame that has all three; the replay is deterministic, so the frame always is.
+    const probe = createRun(seed);
+    let pick = -1;
+    let frames = 0;
+    playUntil(probe, (r) => {
+      frames += 1;
+      const p = r.player;
+      const nearDrill = Math.abs(p.x - DRILL.x) < 330 && Math.abs(p.y - DRILL.y) < 150 && !r.drill.open;
+      const edge = r.guards.some((w) => w.active && w.kind !== 'camera' && Math.hypot(w.x - p.x, w.y - p.y) < 230 && Math.hypot(w.x - p.x, w.y - p.y) > 110);
+      if (!r.over && r.time > 20 && p.weight >= 2.5 && p.moving && nearDrill && edge && p.suspicion < 0.25) {
+        pick = frames;
+        return true;
+      }
       return false;
-    };
-    playUntil(run, stopAt, 5);
+    }, 5);
+    let n = 0;
+    if (pick > 0) playUntil(run, () => (n += 1) >= pick, 5);
+    else playUntil(run, (r) => r.time > 41, 5);
     return { screen: 'play', run, t: run.time, best: 0 };
   }
   if (name === 'end') {

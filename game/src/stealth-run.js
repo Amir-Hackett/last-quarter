@@ -413,6 +413,8 @@ export function stepRun(run, dx, dy, dt = STEP) {
     endRun(run, 'time');
     events.value |= EV_TIME_UP;
   }
+  // The HUD's number is always the formula on the state as it now stands.
+  run.patrol = patrolSpeed(run.time, run.alarm);
   return events.value;
 }
 
