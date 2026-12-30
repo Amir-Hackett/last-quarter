@@ -297,6 +297,11 @@ export function drawCoverRobber(ctx, x, y, scale, t = 0) {
       taper(c, [-120, 60], [-100, 140], [-110, 230], 3);
       taper(c, [110, 60], [95, 130], [100, 200], 3);
       taper(c, [-60, 200], [0, 214], [70, 205], 2.5);
+      // Wrinkles pulled by the strap and the twist, on the lit side.
+      taper(c, [30, 40], [55, 70], [90, 80], 2.5);
+      taper(c, [40, 95], [70, 110], [105, 112], 2);
+      taper(c, [25, 230], [55, 245], [95, 240], 2);
+      taper(c, [60, 180], [85, 170], [112, 176], 2);
       // Webbing: a chest harness strap with a buckle.
       c.fillStyle = '#17130f';
       c.beginPath();
@@ -337,15 +342,27 @@ export function drawCoverRobber(ctx, x, y, scale, t = 0) {
     details: (c) => {
       taper(c, [150, 110], [170, 130], [200, 150], 3);
       taper(c, [125, 60], [140, 80], [150, 100], 2.5);
+      // The elbow fold.
+      taper(c, [168, 128], [186, 122], [196, 140], 3);
+      taper(c, [176, 150], [192, 146], [204, 162], 2);
     },
   }, light);
   inkPart(ctx, { pts: [[232, 220 + sway], [272, 215 + sway], [300, 238 + sway], [295, 268 + sway], [262, 280 + sway], [236, 258 + sway]], tone: '#16130f', shift: 200, ink: 4 }, light);
   // Raised collar.
   inkPart(ctx, { pts: [[-62, -40], [-30, -78], [60, -78], [80, -40], [40, -10], [-30, -8]], tone: '#4d4238', shift:0 }, light);
   // Hood.
-  inkPart(ctx, { pts: [[-60, -60], [-72, -130], [-40, -185], [20, -200], [75, -175], [92, -120], [80, -60], [20, -40]], tone: '#3e352e', shift: -10, shade: 0.88 }, light);
+  inkPart(ctx, {
+    pts: [[-50, -66], [-60, -127], [-32, -174], [18, -188], [65, -166], [80, -118], [70, -66], [18, -50]],
+    tone: '#3e352e', shift: -10, shade: 0.88,
+    details: (c) => {
+      // Cloth, not a shell: folds where the hood bunches at the collar and over the crown.
+      taper(c, [-48, -80], [-56, -120], [-30, -168], 3.5);
+      taper(c, [-38, -70], [-20, -60], [0, -58], 2.5);
+      taper(c, [-10, -182], [30, -186], [58, -166], 2.5);
+    },
+  }, light);
   // The plate.
-  drawPlateMask(ctx, 16, -114, 58, 72, 0.14, 'half');
+  drawPlateMask(ctx, 18, -114, 48, 60, 0.14, 'half');
   ctx.restore();
 }
 

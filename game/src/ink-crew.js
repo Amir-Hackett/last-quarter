@@ -112,19 +112,19 @@ export function drawDrill(ctx, x, y, s, progress, jammed, kick, t) {
     const bx = x + s * 1.25;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const glow = ctx.createRadialGradient(bx, y, 0, bx, y, s * 1.6);
-    glow.addColorStop(0, 'rgba(255,250,220,0.9)');
-    glow.addColorStop(0.3, 'rgba(255,190,80,0.35)');
+    const glow = ctx.createRadialGradient(bx, y, 0, bx, y, s * 1.0);
+    glow.addColorStop(0, 'rgba(255,240,200,0.7)');
+    glow.addColorStop(0.35, 'rgba(255,190,80,0.25)');
     glow.addColorStop(1, 'rgba(255,150,40,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(bx, y, s * 1.6, 0, Math.PI * 2);
+    ctx.arc(bx, y, s * 1.0, 0, Math.PI * 2);
     ctx.fill();
     for (let i = 0; i < 16; i += 1) {
       const a = Math.PI * 0.5 + Math.sin(t * 11 + i * 2.1) * 1.3 + (i % 2 ? Math.PI : 0);
-      const len = s * (0.5 + ((i * 37 + Math.floor(t * 20)) % 10) / 9);
-      ctx.strokeStyle = i % 3 ? 'rgba(255,200,90,0.95)' : 'rgba(255,252,230,1)';
-      ctx.lineWidth = i % 3 ? 2 : 3;
+      const len = s * (0.4 + ((i * 37 + Math.floor(t * 20)) % 10) / 14);
+      ctx.strokeStyle = i % 3 ? 'rgba(255,190,80,0.85)' : 'rgba(255,240,200,0.9)';
+      ctx.lineWidth = i % 3 ? 1.5 : 2;
       ctx.beginPath();
       ctx.moveTo(bx + Math.cos(a) * s * 0.15, y + Math.sin(a) * s * 0.15);
       ctx.lineTo(bx + Math.cos(a) * len, y + Math.sin(a) * len);

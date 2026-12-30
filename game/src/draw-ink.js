@@ -314,7 +314,16 @@ export function createRenderer(canvas) {
     ctx.stroke();
     ctx.setLineDash([]);
     const scared = p.suspicion > 0.05 || run.endReason === 'caught';
-    drawCrewFromAbove(ctx, p.x, p.y, p.facing, 48, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: scared && p.moving ? 'walk' : p.moving ? 'walk' : 'stand' });
+    // HALF is the brightest-edged figure on the floor: a hard amber backlight just around the body.
+    const back = ctx.createRadialGradient(p.x, p.y, 20, p.x, p.y, 74);
+    back.addColorStop(0, 'rgba(255,214,120,0.55)');
+    back.addColorStop(0.6, 'rgba(245,166,35,0.3)');
+    back.addColorStop(1, 'rgba(245,166,35,0)');
+    ctx.fillStyle = back;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 74, 0, Math.PI * 2);
+    ctx.fill();
+    drawCrewFromAbove(ctx, p.x, p.y, p.facing, 48, { walk: p.walk, moving: p.moving, bags: p.weight, bagKinds: p.carry.filter((c) => c.kind !== 'cash').map((c) => c.kind), phase: 'half', pose: p.moving ? 'walk' : 'stand', rim: true });
     if (p.suspicion > 0) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 9;

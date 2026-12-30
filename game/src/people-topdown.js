@@ -191,7 +191,7 @@ export function drawLootFromAbove(ctx, x, y, kind, s, t = 0) {
  * back; `phase` the mask.
  */
 export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
-  const { walk = 0, moving = true, bags = 0, phase = 'half', bagKinds = [], pose = 'walk' } = opts;
+  const { walk = 0, moving = true, bags = 0, phase = 'half', bagKinds = [], pose = 'walk', rim = false } = opts;
   const fx = Math.cos(f);
   const fy = Math.sin(f);
   const px = -fy;
@@ -207,15 +207,16 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
       duffelFromAbove(ctx, x - fx * back + px * s * (i % 2 ? 0.12 : -0.06), y - fy * back + py * s * (i % 2 ? 0.12 : -0.06), f + Math.PI / 2, w, h, bagKinds[i] ?? 'cash', i === 0);
     }
   }
-  // Arms.
-  for (const side of [-1, 1]) {
-    const swing = pose === 'walk' && moving ? Math.sin(walk * 2 + (side > 0 ? 0 : Math.PI)) * s * 0.28 : pose === 'reach' ? s * 0.45 : s * 0.05;
-    const sx = x + px * side * s * 0.56;
-    const sy = y + py * side * s * 0.56;
-    arm(ctx, sx, sy, sx + fx * (swing + s * 0.2) - px * side * s * 0.05, sy + fy * (swing + s * 0.2) - py * side * s * 0.05, s, '#6b5a48', '#111');
-  }
   // Shoulders and jacket: near-black work jacket, so the plate is the brightest thing on the body.
   shaded(ctx, () => ell(ctx, x, y, s * 0.34, s * 0.64, f), '#3a312a', f, x, y, Math.max(2.5, s * 0.08));
+  // Arms over the jacket: from the shoulder point, forward and out, gloves clear of the body.
+  for (const side of [-1, 1]) {
+    const swing = pose === 'walk' && moving ? Math.sin(walk * 2 + (side > 0 ? 0 : Math.PI)) * s * 0.3 : pose === 'reach' ? s * 0.4 : 0;
+    const sx = x + px * side * s * 0.5;
+    const sy = y + py * side * s * 0.5;
+    const reach = s * 0.42 + swing;
+    arm(ctx, sx, sy, sx + fx * reach + px * side * s * 0.12, sy + fy * reach + py * side * s * 0.12, s, '#6b5a48', '#111');
+  }
   // Webbing: a strap from each shoulder to the bag.
   ctx.strokeStyle = '#1a1511';
   ctx.lineWidth = s * 0.09;
@@ -230,11 +231,12 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
   const hy = y + fy * s * 0.05;
   shaded(ctx, () => ell(ctx, hx, hy, s * 0.27, s * 0.25, f), '#2f2823', f, hx, hy, Math.max(2, s * 0.06));
   plateFromAbove(ctx, hx + fx * s * 0.22, hy + fy * s * 0.22, f, s * 1.15, phase);
-  // Rim light on the leading shoulder edge.
-  ctx.strokeStyle = AMBER;
-  ctx.lineWidth = Math.max(1.5, s * 0.045);
+  // Rim light on the leading shoulder edge (for the player: a hard rim right round the shoulders).
+  ctx.strokeStyle = rim ? '#ffd27a' : AMBER;
+  ctx.lineWidth = Math.max(1.5, s * (rim ? 0.06 : 0.045));
   ctx.beginPath();
-  ctx.ellipse(x, y, s * 0.31, s * 0.6, f, -0.9, 0.9);
+  if (rim) ctx.ellipse(x, y, s * 0.31, s * 0.61, f, -2.2, 2.2);
+  else ctx.ellipse(x, y, s * 0.31, s * 0.6, f, -0.9, 0.9);
   ctx.stroke();
 }
 
@@ -246,8 +248,9 @@ export function drawGuardFromAbove(ctx, x, y, heading, look, s, opts = {}) {
   const px = -fy;
   const py = fx;
   boots(ctx, x, y, heading, s, walk, true, '#0f1116');
-  // The free arm along the side.
-  arm(ctx, x - px * s * 0.56, y - py * s * 0.56, x - px * s * 0.6 + fx * s * 0.18, y - py * s * 0.6 + fy * s * 0.18, s, '#26314d', '#1a1a1a');
+  // The free arm swinging at the side, clear of the coat.
+  const sw = Math.sin(walk * 2) * s * 0.22;
+  arm(ctx, x - px * s * 0.56, y - py * s * 0.56, x - px * s * 0.74 + fx * (s * 0.12 + sw), y - py * s * 0.74 + fy * (s * 0.12 + sw), s, '#26314d', '#1a1a1a');
   // The torch arm, out toward the look.
   const lx = Math.cos(look);
   const ly = Math.sin(look);
