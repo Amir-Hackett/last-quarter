@@ -144,6 +144,25 @@ function outlinedText(ctx, text, x, y, size, fill, opts = {}) {
   ctx.fillText(text, x, y);
 }
 
+/** A drip of honey hanging from the title's letters. */
+function drip(ctx, x, y, len) {
+  ctx.beginPath();
+  ctx.moveTo(x - 11, y - 14);
+  ctx.lineTo(x - 8, y + len - 10);
+  ctx.arc(x, y + len - 6, 10, Math.PI, 0, true);
+  ctx.lineTo(x + 8, y - 14);
+  ctx.closePath();
+  ctx.fillStyle = '#f39a16';
+  ctx.fill();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,248,210,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(x - 3, y + len - 9, 2.5, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function money(n) {
   return Math.round(n).toLocaleString('en-US');
 }
@@ -252,7 +271,7 @@ export function createRenderer(canvas) {
     ctx.stroke();
     ctx.setLineDash([]);
     const scared = p.suspicion > 0.05 || run.endReason === 'caught';
-    drawAnt(ctx, p.x, p.y, p.facing, 25, { walk: p.walk, mood: scared ? 'scared' : 'sly', sack: p.weight, look: p.facing });
+    drawAnt(ctx, p.x, p.y, p.facing, 27, { walk: p.walk, mood: scared ? 'scared' : 'sly', sack: p.weight, look: p.facing, head: 1.25 });
     if (p.suspicion > 0) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 9;
@@ -373,9 +392,9 @@ export function createRenderer(canvas) {
     ctx.fillStyle = 'rgba(16,9,4,0.62)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     // The giant warden's beam slashing down across the frame.
-    const bx = 1010;
-    const by = 150;
-    const look = 2.42 + Math.sin(t * 0.9) * 0.06;
+    const bx = 1060;
+    const by = 205;
+    const look = 2.55 + Math.sin(t * 0.9) * 0.05;
     const big = { x: bx, y: by, look };
     const pts = conePolygon(big, 900, [], 40);
     ctx.save();
@@ -397,17 +416,19 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 3;
     ctx.stroke();
     // Loot glinting in the beam.
-    drawDrop(ctx, 760, 470, 26);
-    drawComb(ctx, 880, 600, 32);
-    drawDrop(ctx, 640, 640, 20);
-    // Pip, sack bulging, caught at the beam's edge and looking up at the warden.
-    const pipX = 420 + Math.sin(t * 1.4) * 4;
-    drawAnt(ctx, pipX, 545, -0.35, 92, { walk: t * 0.8, mood: 'scared', sack: 7, look: -0.6 });
+    drawDrop(ctx, 800, 450, 26);
+    drawComb(ctx, 700, 620, 32);
+    drawDrop(ctx, 930, 560, 20);
+    // Pip, sack bulging, tiptoeing off with the haul and looking back up at the warden.
+    const pipX = 470 + Math.sin(t * 1.4) * 4;
+    const pipY = 560;
+    drawAnt(ctx, pipX, pipY, Math.PI + 0.25, 84, { walk: t * 0.8, mood: 'scared', sack: 8, look: -0.5, head: 1.3 });
     // The warden, huge, eyes on Pip.
-    drawBee(ctx, bx, by, 2.42, Math.atan2(545 - by, pipX - bx), 112, { flap: t * 40, mood: 'angry', alarm: 1 });
-    // The title.
+    drawBee(ctx, bx, by, 2.55, Math.atan2(pipY - by, pipX - bx), 100, { flap: t * 40, mood: 'angry', alarm: 1, head: 1.3 });
+    // The title, dripping honey.
     outlinedText(ctx, 'A 60-SECOND STEALTH HEIST', 52, 64, 26, AMBER, { width: 7 });
     outlinedText(ctx, 'THE ROYAL', 46, 136, 70, PAPER, { width: 16, shadow: 7 });
+    for (const [dx, len] of [[92, 34], [228, 58], [402, 26], [560, 46], [690, 30]]) drip(ctx, 40 + dx, 262, len);
     const tg = ctx.createLinearGradient(0, 150, 0, 275);
     tg.addColorStop(0, '#fff2a8');
     tg.addColorStop(0.5, '#ffc23a');
@@ -443,20 +464,47 @@ export function createRenderer(canvas) {
     ctx.fillStyle = 'rgba(16,9,4,0.78)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     const caught = run.endReason === 'caught';
-    // The face of the run's end: Pip in the beam, or Pip safe with the haul.
+    // The face of the run's end: Pip's mugshot under the warden's beam (or under the moon, if the
+    // clock ran out), the height chart behind, the placard naming who did it.
+    const fx = 270;
     ctx.save();
-    const fx = 250;
-    const fy = 380;
-    const g = ctx.createRadialGradient(fx, fy - 60, 20, fx, fy, 300);
-    g.addColorStop(0, caught ? 'rgba(255,240,200,0.9)' : 'rgba(150,190,255,0.6)');
+    ctx.beginPath();
+    ctx.roundRect(40, 96, 460, 520, 18);
+    ctx.fillStyle = caught ? '#4a2c12' : '#16224a';
+    ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = caught ? 'rgba(255,214,94,0.35)' : 'rgba(170,200,255,0.35)';
+    ctx.lineWidth = 3;
+    for (let y = 150; y < 600; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(40, y);
+      ctx.lineTo(500, y);
+      ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(fx, 300, 20, fx, 330, 300);
+    g.addColorStop(0, caught ? 'rgba(255,245,210,0.95)' : 'rgba(170,200,255,0.55)');
     g.addColorStop(1, 'rgba(255,200,90,0)');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 80, 520, 600);
+    ctx.fillRect(40, 96, 460, 520);
+    drawAnt(ctx, fx, 560, -Math.PI / 2, 150, { mood: caught ? 'scared' : 'sly', sack: 0, look: caught ? -2.3 : -1.4, walk: 0.4, head: 1.15 });
     ctx.restore();
-    drawAnt(ctx, fx, fy + 40, -Math.PI / 2, 108, { mood: caught ? 'scared' : 'sly', sack: run.lost > 0 ? 5 : 0, look: caught ? -2.2 : -1.2, walk: 0.4 });
-    if (caught) drawBee(ctx, fx + 170, fy - 190, 2.4, 2.3, 62, { flap: t * 40, mood: 'angry', alarm: 1 });
-    outlinedText(ctx, caught ? 'CAUGHT!' : "TIME'S UP!", fx, 150, 72, caught ? '#ff5a3a' : GOLD, { align: 'center', width: 14, shadow: 6 });
-    outlinedText(ctx, caught ? `by ${run.caughtBy}` : 'the hive woke up', fx, 640, 30, PAPER, { align: 'center', width: 8 });
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.roundRect(40, 96, 460, 520, 18);
+    ctx.stroke();
+    if (caught) drawBee(ctx, 452, 150, 2.5, 2.4, 52, { flap: t * 40, mood: 'angry', alarm: 1, head: 1.25 });
+    // The placard.
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.roundRect(70, 530, 400, 120, 10);
+    ctx.fill();
+    ctx.strokeStyle = PAPER;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    outlinedText(ctx, caught ? 'CAUGHT BY' : "TIME'S UP", fx, 576, 30, caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
+    outlinedText(ctx, caught ? run.caughtBy : 'THE HIVE WOKE', fx, 630, 44, PAPER, { align: 'center', width: 0.1 });
+    outlinedText(ctx, caught ? 'CAUGHT!' : 'OUT OF TIME!', fx, 90, 66, caught ? '#ff5a3a' : GOLD, { align: 'center', width: 14, shadow: 6 });
     // Tiles.
     const tile = (x, y, w, h, label, value, color, size) => {
       ctx.fillStyle = '#2a190b';

@@ -120,7 +120,7 @@ function runShot(name) {
     else if (scene.screen === 'play') {
       renderer.drawWorld(scene.run, scene.t);
       renderer.drawHud(scene.run, scene.best, scene.t);
-    } else renderer.drawGameOver(scene.run, Math.max(scene.best, 2650), scene.run.banked > 2650, scene.t);
+    } else renderer.drawGameOver(scene.run, scene.best, scene.run.banked > scene.best, scene.t);
   };
   paint();
   requestAnimationFrame(() => {

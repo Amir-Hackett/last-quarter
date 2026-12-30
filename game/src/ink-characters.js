@@ -54,15 +54,22 @@ export function drawEyes(ctx, x, y, size, look, mood, tint = PAPER) {
       ctx.fill();
     }
     // Brows: flat, worried (up in the middle) or angry (down in the middle).
-    const by = y - er * 1.25;
-    const tilt = mood === 'angry' ? 0.45 : mood === 'scared' ? -0.4 : mood === 'sly' ? 0.2 : 0;
+    // Inner end (toward the nose) drops for angry, rises for scared.
+    const by = y - er * 1.3;
+    const inner = mood === 'angry' ? er * 0.75 : mood === 'scared' ? -er * 0.55 : mood === 'sly' ? er * 0.25 : 0;
+    const outer = mood === 'angry' ? -er * 0.35 : mood === 'scared' ? er * 0.1 : -er * 0.1;
     ctx.strokeStyle = INK;
     ctx.lineCap = 'round';
-    ctx.lineWidth = size * 0.2;
+    ctx.lineWidth = size * (mood === 'angry' ? 0.3 : 0.22);
     ctx.beginPath();
-    ctx.moveTo(ex - side * er * 0.9, by - Math.sin(tilt) * er * 0.5 * -1);
-    ctx.lineTo(ex + side * er * 0.7, by + Math.sin(tilt) * er * 0.6);
+    ctx.moveTo(ex + side * er * 1.0, by + outer);
+    ctx.lineTo(ex - side * er * 0.55, by + inner);
     ctx.stroke();
+    if (tint !== PAPER) {
+      ctx.strokeStyle = tint;
+      ctx.lineWidth = size * 0.08;
+      ctx.stroke();
+    }
   }
 }
 
@@ -179,7 +186,7 @@ export function drawJellyCell(ctx, x, y, r, chew, ready, t) {
  * `carry` is the haul on the back (a leaf sack that swells and glows), `mood` the face.
  */
 export function drawAnt(ctx, x, y, facing, s, opts = {}) {
-  const { walk = 0, mood = 'sly', sack = 0, bandana = RED, look = facing, body = INK } = opts;
+  const { walk = 0, mood = 'sly', sack = 0, bandana = RED, look = facing, body = INK, head = 1 } = opts;
   const fx = Math.cos(facing);
   const fy = Math.sin(facing);
   const hx = x + fx * s * 1.05;
@@ -225,41 +232,49 @@ export function drawAnt(ctx, x, y, facing, s, opts = {}) {
   const ink = Math.max(2, s * 0.13);
   inked(ctx, () => ellipse(ctx, ax, ay, s * 0.78, s * 0.62, facing), body, ink, rim);
   inked(ctx, () => ellipse(ctx, x, y, s * 0.42, s * 0.34, facing), body, ink, rim);
-  // The loot sack: a tied leaf bundle on the abdomen, bigger and brighter with every drop.
+  // The loot sack: a tied burlap bag on the abdomen, bigger and brighter with every drop.
   if (sack > 0) {
-    const sr = s * (0.42 + Math.min(0.75, sack * 0.09));
-    const sx = ax - fx * s * 0.15;
-    const sy = ay - fy * s * 0.15;
-    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 2.2);
-    g.addColorStop(0, 'rgba(255,220,110,0.75)');
+    const sr = s * (0.46 + Math.min(0.8, sack * 0.1));
+    const sx = ax - fx * s * 0.2;
+    const sy = ay - fy * s * 0.2;
+    const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr * 2.3);
+    g.addColorStop(0, 'rgba(255,220,110,0.8)');
     g.addColorStop(1, 'rgba(255,220,110,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(sx, sy, sr * 2.2, 0, Math.PI * 2);
+    ctx.arc(sx, sy, sr * 2.3, 0, Math.PI * 2);
     ctx.fill();
-    inked(ctx, () => ellipse(ctx, sx, sy, sr, sr * 0.9, facing), '#6f8a2a', ink, rim);
-    ctx.strokeStyle = '#3c4f12';
-    ctx.lineWidth = Math.max(1.5, s * 0.07);
-    ctx.beginPath();
-    ctx.moveTo(sx - fx * sr * 0.8, sy - fy * sr * 0.8);
-    ctx.lineTo(sx + fx * sr * 0.8, sy + fy * sr * 0.8);
-    ctx.stroke();
-    ctx.fillStyle = GOLD;
-    ellipse(ctx, sx + fx * sr * 0.55, sy + fy * sr * 0.55, sr * 0.42, sr * 0.3, facing);
-    ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = ink * 0.8;
-    ctx.stroke();
+    const kx = sx + fx * sr * 0.95;
+    const ky = sy + fy * sr * 0.95;
+    inked(ctx, () => {
+      ctx.beginPath();
+      ctx.moveTo(kx, ky);
+      ctx.lineTo(kx + Math.cos(facing + 0.7) * sr * 0.5, ky + Math.sin(facing + 0.7) * sr * 0.5);
+      ctx.lineTo(kx + Math.cos(facing - 0.7) * sr * 0.5, ky + Math.sin(facing - 0.7) * sr * 0.5);
+      ctx.closePath();
+    }, '#e8c88a', ink * 0.8, rim);
+    inked(ctx, () => ellipse(ctx, sx, sy, sr, sr * 0.92, facing), '#e3bf7c', ink, rim);
+    ctx.strokeStyle = 'rgba(120,80,30,0.55)';
+    ctx.lineWidth = Math.max(1, s * 0.05);
+    for (const k of [-0.45, 0, 0.45]) {
+      ctx.beginPath();
+      ctx.moveTo(sx + Math.cos(facing + Math.PI / 2) * sr * k - fx * sr * 0.7, sy + Math.sin(facing + Math.PI / 2) * sr * k - fy * sr * 0.7);
+      ctx.lineTo(sx + Math.cos(facing + Math.PI / 2) * sr * k + fx * sr * 0.6, sy + Math.sin(facing + Math.PI / 2) * sr * k + fy * sr * 0.6);
+      ctx.stroke();
+    }
+    drawDrop(ctx, sx, sy + sr * 0.08, sr * 0.36, 0);
   }
   // Head, bandana and the upright face.
-  const hr = s * 0.62;
+  const hr = s * 0.62 * head;
   inked(ctx, () => ellipse(ctx, hx, hy, hr, hr * 0.95), body, ink, rim);
+  // The bandana: a cloth triangle tied over the jaw, its point hanging below the chin.
   inked(ctx, () => {
     ctx.beginPath();
-    ctx.moveTo(hx - hr * 0.98, hy + hr * 0.05);
-    ctx.quadraticCurveTo(hx, hy + hr * 0.32, hx + hr * 0.98, hy + hr * 0.05);
-    ctx.lineTo(hx + hr * 0.62, hy + hr * 0.8);
-    ctx.quadraticCurveTo(hx, hy + hr * 1.12, hx - hr * 0.62, hy + hr * 0.8);
+    ctx.moveTo(hx - hr * 1.0, hy + hr * 0.02);
+    ctx.quadraticCurveTo(hx, hy + hr * 0.3, hx + hr * 1.0, hy + hr * 0.02);
+    ctx.lineTo(hx + hr * 0.55, hy + hr * 0.75);
+    ctx.lineTo(hx, hy + hr * 1.38);
+    ctx.lineTo(hx - hr * 0.55, hy + hr * 0.75);
     ctx.closePath();
   }, bandana, ink * 0.8);
   // Bandana knot tails, flapping behind.
@@ -274,7 +289,7 @@ export function drawAnt(ctx, x, y, facing, s, opts = {}) {
     ctx.closePath();
   }, bandana, ink * 0.7);
   ctx.fillStyle = PAPER;
-  for (const [dx, dy] of [[-0.35, 0.55], [0.3, 0.48], [0, 0.78]]) {
+  for (const [dx, dy] of [[-0.42, 0.42], [0.36, 0.4], [0, 0.72], [-0.12, 1.05]]) {
     ellipse(ctx, hx + dx * hr, hy + dy * hr, hr * 0.07, hr * 0.07);
     ctx.fill();
   }
@@ -286,7 +301,7 @@ export function drawAnt(ctx, x, y, facing, s, opts = {}) {
  * face upright with its eyes on `look`, the way its beam points.
  */
 export function drawBee(ctx, x, y, heading, look, s, opts = {}) {
-  const { flap = 0, mood = 'alert', alarm = 0 } = opts;
+  const { flap = 0, mood = 'alert', alarm = 0, head = 1 } = opts;
   const fx = Math.cos(heading);
   const fy = Math.sin(heading);
   const ink = Math.max(2.5, s * 0.12);
@@ -335,9 +350,9 @@ export function drawBee(ctx, x, y, heading, look, s, opts = {}) {
   ctx.lineWidth = ink;
   ctx.stroke();
   // Head with the watch cap and the face.
-  const hx = x + fx * s * 0.95;
-  const hy = y + fy * s * 0.95;
-  const hr = s * 0.62;
+  const hx = x + fx * s * (0.95 + (head - 1) * 0.45);
+  const hy = y + fy * s * (0.95 + (head - 1) * 0.45);
+  const hr = s * 0.62 * head;
   inked(ctx, () => ellipse(ctx, hx, hy, hr, hr * 0.92), '#2b1a0c', ink, rim);
   inked(ctx, () => {
     ctx.beginPath();
@@ -355,16 +370,32 @@ export function drawBee(ctx, x, y, heading, look, s, opts = {}) {
   }, INK, ink * 0.5);
   inked(ctx, () => ellipse(ctx, hx, hy - hr * 0.78, hr * 0.2, hr * 0.17), GOLD, ink * 0.5);
   drawEyes(ctx, hx, hy + hr * 0.22, hr * 0.55, look, mood, '#fff7e0');
-  // Mouth: a frown when angry, a flat line otherwise.
-  ctx.strokeStyle = PAPER;
-  ctx.lineWidth = Math.max(1.5, hr * 0.1);
-  ctx.beginPath();
-  if (mood === 'angry') ctx.arc(hx, hy + hr * 0.95, hr * 0.22, Math.PI * 1.15, Math.PI * 1.85);
-  else {
+  // Mouth: gritted teeth when angry, a flat line otherwise.
+  if (mood === 'angry') {
+    const mw = hr * 0.5;
+    const mh = hr * 0.22;
+    const my = hy + hr * 0.62;
+    inked(ctx, () => {
+      ctx.beginPath();
+      ctx.roundRect(hx - mw / 2, my, mw, mh, mh * 0.4);
+    }, PAPER, Math.max(1.5, hr * 0.07));
+    ctx.lineWidth = Math.max(1, hr * 0.04);
+    ctx.beginPath();
+    ctx.moveTo(hx - mw / 2, my + mh / 2);
+    ctx.lineTo(hx + mw / 2, my + mh / 2);
+    for (const k of [-0.25, 0, 0.25]) {
+      ctx.moveTo(hx + mw * k, my);
+      ctx.lineTo(hx + mw * k, my + mh);
+    }
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = PAPER;
+    ctx.lineWidth = Math.max(1.5, hr * 0.1);
+    ctx.beginPath();
     ctx.moveTo(hx - hr * 0.18, hy + hr * 0.72);
     ctx.lineTo(hx + hr * 0.18, hy + hr * 0.72);
+    ctx.stroke();
   }
-  ctx.stroke();
 }
 
 /** A crew ant standing at the crack, facing out at the player, upright. */

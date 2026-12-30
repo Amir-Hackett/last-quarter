@@ -21,7 +21,7 @@ export function pilotGoal(run, greed = 3) {
       best = l;
     }
   }
-  if (run.jelly.ready && greed >= 4 && p.weight < 2) {
+  if (run.jelly.ready && greed >= 3 && p.weight < 2) {
     const dj = Math.hypot(run.jelly.x - p.x, run.jelly.y - p.y) * 0.7;
     if (dj < bestD) best = run.jelly;
   }
@@ -59,7 +59,8 @@ export function carefulMove(run, greed = 3, lookahead = 26) {
     }
     if (copy.over && copy.endReason === 'caught') caught = true;
     const q = copy.player;
-    const cost = (caught ? 1e6 : 0) + seen * 60 + q.suspicion * 900 + Math.hypot(q.x - aim.x, q.y - aim.y) - copy.banked * 0.5;
+    const chewed = copy.jellies > run.jellies ? 3000 : (copy.jelly.chew - run.jelly.chew) * 900;
+    const cost = (caught ? 1e6 : 0) + seen * 60 + q.suspicion * 900 + Math.hypot(q.x - aim.x, q.y - aim.y) - copy.banked * 0.5 - chewed;
     if (cost < bestCost) {
       bestCost = cost;
       best = m;
