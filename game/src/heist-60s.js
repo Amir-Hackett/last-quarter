@@ -1,6 +1,7 @@
-// Last Quarter: a 60-second top-down stealth heist. Title -> the job (sneak past torch and camera
-// cones, snatch the bags, kick the jammed drill, throw the haul in the van) -> game over (caught,
-// or the clock runs out) -> Space for a fresh run. The rules advance in fixed 1/60 s steps from a
+// Last Quarter: a 60-second top-down stealth heist. Sneak past torch and camera cones; every bag
+// pays more and slows you down; the patrol speed (PATROL xN.NN) climbs all minute; only bags
+// thrown in the van count. Title -> the job -> game over (caught, or the clock runs out) -> Space
+// for a fresh run. The rules advance in fixed 1/60 s steps from a
 // seed; the screen is drawn from the run each frame.
 //
 // ?seed=N fixes the run. ?shot=title|play|end (with &seed=N) stages that screenshot and sets

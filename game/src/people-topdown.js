@@ -204,9 +204,10 @@ export function drawCrewFromAbove(ctx, x, y, f, s, opts = {}) {
   boots(ctx, x, y, f, s, walk, moving, '#15120f');
   // Duffels on the back, swelling with the haul.
   if (bags > 0 && rim) {
-    // HALF's silhouette is the pile, as on the title: one more bag for every bit of weight, fanning
-    // out behind and over both shoulders, so the shape grows with the greed.
-    const PILE = [[0.5, 0], [0.62, -0.5], [0.62, 0.5], [1.02, -0.26], [1.02, 0.3], [1.38, 0.02]];
+    // HALF's silhouette grows with the pile, as on the title: one more bag for every bit of
+    // weight, fanning out behind the shoulders, so the shape grows with the greed.
+    // The pile trails behind the shoulders, so the body and the plate are seen first.
+    const PILE = [[0.8, 0], [0.98, -0.4], [0.98, 0.4], [1.34, -0.2], [1.34, 0.24], [1.66, 0.02]];
     const n = Math.min(PILE.length, Math.ceil(bags / 1.2));
     for (let i = n - 1; i >= 0; i -= 1) {
       const [back, side] = PILE[i];

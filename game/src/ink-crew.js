@@ -1,7 +1,7 @@
 // The hardware, inked in code: the ceiling camera, the getaway van with NEW at the wheel, the
-// drill rig on the vault door, the door itself. (People are in people-topdown.js and cover-art.js.)
+// drill rig on the vault door, the door itself. (People are in people-topdown.js; the mask in plate-mask.js.)
 // Heavy black ink, no light outlines.
-import { drawPlateMask } from './cover-art.js';
+import { drawPlateMask } from './plate-mask.js';
 
 export const INK = '#120d0a';
 export const PAPER = '#fff1d6';
