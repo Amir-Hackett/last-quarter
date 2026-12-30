@@ -159,6 +159,28 @@ function outlinedText(ctx, text, x, y, size, fill, opts = {}) {
   ctx.fillText(text, x, y);
 }
 
+/** The measured ink of `text` in the heavy face at `size`, left-aligned on its baseline. */
+function measure(ctx, text, size) {
+  ctx.font = `900 ${size}px ${FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  return ctx.measureText(text);
+}
+
+/**
+ * The largest size up to `size` at which `extent(size)`, the text's measured width as drawn,
+ * fits in `room`. Text that already fits keeps its size exactly.
+ */
+function fitSize(size, room, extent) {
+  let s = size;
+  for (let i = 0; i < 12; i += 1) {
+    const w = extent(s);
+    if (w <= room) return s;
+    s = Math.min(s - 0.25, Math.floor(s * (room / w) * 4) / 4);
+  }
+  return s;
+}
+
 function money(n) {
   return Math.round(n).toLocaleString('en-US');
 }
@@ -637,17 +659,36 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = AMBER;
     ctx.lineWidth = 3;
     ctx.strokeRect(122, 590, 364, 84);
-    outlinedText(ctx, caught ? `HELD BY ${run.caughtBy}` : 'THE VAN LEFT', fx, 626, 30, caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
-    outlinedText(ctx, `0:${String(Math.min(59, Math.floor(run.time))).padStart(2, '0')}  ·  ${money(run.banked)} IN THE VAN`, fx, 664, 24, PAPER, { align: 'center', width: 0.1 });
+    // Each line fitted inside the placard's inner frame (364 px wide), 8 px clear each side.
+    const across = (text, size) => fitSize(size, 348, (s) => {
+      const m = measure(ctx, text, s);
+      return m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    });
+    const held = caught ? `HELD BY ${run.caughtBy}` : 'THE VAN LEFT';
+    const tally = `0:${String(Math.min(59, Math.floor(run.time))).padStart(2, '0')}  ·  ${money(run.banked)} IN THE VAN`;
+    outlinedText(ctx, held, fx, 626, across(held, 30), caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
+    outlinedText(ctx, tally, fx, 664, across(tally, 24), PAPER, { align: 'center', width: 0.1 });
     // The headline.
     const hg = ctx.createLinearGradient(0, -92, 0, 0);
     hg.addColorStop(0, caught ? '#ffd0a0' : '#fff2a8');
     hg.addColorStop(1, caught ? '#ff3b1e' : '#f08a12');
+    // Measured as drawn (slant, outline and drop shadow included) and fitted between x 612 and
+    // the tiles' right edge at 1252. CAUGHT fits at its full 120 px; longer words shrink, outline
+    // and shadow in proportion.
+    const word = caught ? 'CAUGHT' : "TIME'S UP";
+    const slant = 0.18;
+    const headSize = fitSize(120, 1252 - 612, (s) => {
+      const k = s / 120;
+      const m = measure(ctx, word, s);
+      const half = 10 * k;
+      // x' = x - slant * y: the tops of the letters lean right. The shadow sits 8 px lower right.
+      return 8 * k + m.actualBoundingBoxRight + half + slant * (m.actualBoundingBoxAscent + half - 8 * k);
+    });
     ctx.save();
     ctx.translate(612, 146);
-    ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.transform(1, 0, -slant, 1, 0, 0);
     ctx.fillStyle = hg;
-    outlinedText(ctx, caught ? 'CAUGHT' : "TIME'S UP", 0, 0, 120, hg, { width: 20, shadow: 8 });
+    outlinedText(ctx, word, 0, 0, headSize, hg, { width: 20 * (headSize / 120), shadow: 8 * (headSize / 120) });
     ctx.restore();
     // Tiles.
     const tile = (x, y, w, h, label, value, color, size) => {
@@ -659,7 +700,14 @@ export function createRenderer(canvas) {
       ctx.lineWidth = 4;
       ctx.stroke();
       outlinedText(ctx, label, x + 20, y + 36, 22, AMBER, { width: 0.1 });
-      outlinedText(ctx, value, x + 18, y + h - 22, size, color, { width: 3 });
+      // The value fitted to the tile's width, and lifted when a comma's tail would cut the
+      // tile's border, so its lowest ink stays 8 px inside (where the $ sign's tail sits).
+      const vs = fitSize(size, w - 36, (s) => {
+        const m = measure(ctx, value, s);
+        return m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 3;
+      });
+      const vy = Math.min(y + h - 22, y + h - 8 - measure(ctx, value, vs).actualBoundingBoxDescent - 1.5);
+      outlinedText(ctx, value, x + 18, vy, vs, color, { width: 3 });
     };
     tile(612, 176, 640, 196, 'HAUL IN THE VAN', `$${money(run.banked)}`, GOLD, 120);
     tile(612, 386, 312, 124, 'BEST', `$${money(Math.max(best, run.banked))}`, isNewBest ? '#7dffb0' : PAPER, 50);
