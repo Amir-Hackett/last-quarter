@@ -2,8 +2,8 @@
 // snatches cash and duffels, kicks the jammed vault drill, and throws the bags into the van.
 // Torch and camera cones sweep and catch; patrol speed escalates through four named stages that
 // change the floor; the run ends at 60 s or the moment HALF is caught.
-import { CONE, coneRange, coneSees, wallBlocks } from './guard-cones.js';
-import { DRILL, FIELD, GUARDS, LOOT_SPOTS, PLAYER_START, SHUTTER, VAN, VAULT_DOOR, VAULT_SPOTS, WALLS } from './bank-floor.js';
+import { CONE, coneRange, coneSees, torchOf, wallBlocks } from './guard-cones.js';
+import { DRILL, FIELD, GUARDS, LOOT_SPOTS, PLAYER_START, SHUTTER, VAN, VAULT_DOOR, VAULT_SPOTS, WALKABLE, WALLS } from './bank-floor.js';
 import { nextRandom, seedRandom } from './rng.js';
 
 export const RUN_SECONDS = 60;
@@ -112,7 +112,7 @@ export function createRun(seed) {
     guards: [],
     loot: [],
     respawns: [],
-    drill: { progress: 0, jammed: false, kick: 0, jams: [0.3 + nextRandom(rngTmp) * 0.12, 0.62 + nextRandom(rngTmp) * 0.14], open: false, openedAt: 0 },
+    drill: { progress: 0, jammed: false, kick: 0, stuck: 0, jamCount: 0, jams: drillJams(rngTmp), open: false, openedAt: 0 },
     banked: 0,
     snatches: 0,
     risky: 0,
@@ -138,6 +138,14 @@ export function createRun(seed) {
   return run;
 }
 
+/** Where the drill jams, as shares of its bore: once about halfway, and in some runs once more late. */
+function drillJams(rng) {
+  const first = 0.42 + nextRandom(rng) * 0.16;
+  const again = nextRandom(rng) < DRILL.secondJamChance;
+  const late = 0.76 + nextRandom(rng) * 0.1;
+  return again ? [first, late] : [first];
+}
+
 function placeLoot(run, kind) {
   const spots = kind === 'gold' ? VAULT_SPOTS : LOOT_SPOTS;
   const free = spots.filter((s) => !run.loot.some((l) => Math.hypot(l.x - s.x, l.y - s.y) < 40)
@@ -161,9 +169,18 @@ function carriedValue(player) {
   return player.carry.reduce((sum, c) => sum + c.value, 0);
 }
 
-/** True when any active cone reaches (x,y) within `pr`: HALF is snatching under one. */
+/**
+ * Fairness: a guard who joins fades in over a second (ARRIVE_SECONDS) and sees nothing until fully
+ * in view, so no one can catch HALF without having been on the screen for a second first.
+ */
+export const ARRIVE_SECONDS = 1;
+export function canSee(guard) {
+  return guard.active && guard.arrive >= 1;
+}
+
+/** True when any watching cone reaches (x,y) within `pr`: HALF is snatching under one. */
 function nearBeam(run, x, y, pr, walls) {
-  return run.guards.some((g) => g.active && coneSees(g, coneRange(run.patrol, g.kind), x, y, pr, walls));
+  return run.guards.some((g) => canSee(g) && coneSees(torchOf(g), coneRange(run.patrol, g.kind), x, y, pr, walls));
 }
 
 function moveGuards(run, dt) {
@@ -174,7 +191,7 @@ function moveGuards(run, dt) {
       if (run.patrol >= def.joins) w.active = true;
       else return;
     }
-    w.arrive = Math.min(1, w.arrive + dt * 1.5);
+    w.arrive = Math.min(1, w.arrive + dt / ARRIVE_SECONDS);
     if (def.kind === 'camera') {
       // From ALARM on the cameras pan half as fast again.
       w.phase += def.rate * (run.patrol >= 1.55 ? 1.5 : 1) * speedUp * dt;
@@ -252,7 +269,7 @@ function movePlayer(run, dx, dy, dt, walls) {
   }
   pushOut(p, PLAYER.radius, walls);
   p.x = Math.max(FIELD.left + PLAYER.radius, Math.min(FIELD.right - PLAYER.radius, p.x));
-  p.y = Math.max(FIELD.top + PLAYER.radius + 4, Math.min(FIELD.bottom - PLAYER.radius, p.y));
+  p.y = Math.max(WALKABLE.top, Math.min(WALKABLE.bottom, p.y));
 }
 
 function snatchLoot(run, events, walls) {
@@ -266,7 +283,7 @@ function snatchLoot(run, events, walls) {
     p.weight += l.weight;
     run.snatches += 1;
     if (risky) run.risky += 1;
-    popup(run, l.x, l.y - 40, risky ? `+${dollars(value)}|UNDER THE BEAM x2` : `+${dollars(value)}`, risky ? 'risk' : 'gold');
+    popup(run, l.x, l.y - 40, risky ? `+${dollars(value)}|UNDER THE BEAM x2` : `+${dollars(value)}|GRABBED`, risky ? 'risk' : 'gold');
     run.loot.splice(i, 1);
     run.respawns.push({ kind: l.kind, at: run.time + (l.kind === 'gold' ? GOLD_RESPAWN_SECONDS : RESPAWN_SECONDS) });
     run.shake = Math.max(run.shake, risky ? 0.35 : 0.15);
@@ -275,25 +292,28 @@ function snatchLoot(run, events, walls) {
 }
 
 /**
- * The vault drill: FULL keeps it running and it bores on its own timer, but twice a run it jams
- * and someone has to stand at it (in the open, by the door) for a moment to kick it going again.
- * When it breaks through, the vault door opens, the alarm jumps, and gold bags wait inside.
+ * The vault drill: FULL keeps it running and it bores on its own timer, but once a run (twice in
+ * some) it jams. HALF touches it to restart it at once; left alone, FULL gets it going again
+ * after DRILL.selfRestart seconds. When it breaks through, the vault door opens, the alarm jumps,
+ * and gold bags wait inside.
  */
 function runDrill(run, dt, events) {
   const d = run.drill;
   const p = run.player;
   if (d.open) return;
   if (d.jammed) {
+    d.stuck += dt;
     if (Math.hypot(DRILL.x - p.x, DRILL.y - p.y) <= DRILL.kickRadius + PLAYER.radius) {
       d.kick += dt;
       events.value |= EV_KICK;
-      if (d.kick >= DRILL.kickSeconds) {
-        d.jammed = false;
-        d.kick = 0;
-        run.kicks += 1;
-        popup(run, DRILL.x, DRILL.y - 70, 'DRILL RUNNING', 'gold');
-      }
     } else d.kick = Math.max(0, d.kick - dt);
+    if (d.kick >= DRILL.kickSeconds || d.stuck >= DRILL.selfRestart) {
+      if (d.kick >= DRILL.kickSeconds) run.kicks += 1;
+      d.jammed = false;
+      d.kick = 0;
+      d.stuck = 0;
+      popup(run, DRILL.x, DRILL.y, 'DRILL RUNNING', 'drill');
+    }
     return;
   }
   d.progress = Math.min(1, d.progress + dt / DRILL.runSeconds);
@@ -301,8 +321,9 @@ function runDrill(run, dt, events) {
     d.jams.shift();
     d.jammed = true;
     d.kick = 0;
+    d.stuck = 0;
+    d.jamCount += 1;
     run.alarm += ALARM.jam;
-    popup(run, DRILL.x, DRILL.y - 70, 'DRILL JAMMED!', 'close');
     events.value |= EV_JAM;
     return;
   }
@@ -338,8 +359,9 @@ function watchForHalf(run, dt, events, walls) {
   let range = CONE.range;
   run.guards.forEach((w, i) => {
     const r = coneRange(run.patrol, w.kind);
-    if (!w.active || !coneSees(w, r, p.x, p.y, pr, walls)) return;
-    const d = Math.hypot(p.x - w.x, p.y - w.y);
+    const torch = torchOf(w);
+    if (!canSee(w) || !coneSees(torch, r, p.x, p.y, pr, walls)) return;
+    const d = Math.hypot(p.x - torch.x, p.y - torch.y);
     if (d < closest) {
       closest = d;
       seenBy = i;

@@ -3,8 +3,8 @@
 // happened in it, so the same seed always gives the same frame.
 import { EV_CAUGHT, createRun, secondsLeft, stepRun, wallsOf } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
-import { VAN, WALLS, cameraFor } from './bank-floor.js';
-import { coneRange, conePolygon, wallBlocks } from './guard-cones.js';
+import { VAN, WALLS } from './bank-floor.js';
+import { coneRange, conePolygon, torchOf, wallBlocks } from './guard-cones.js';
 
 const DECIDE_EVERY = 6;
 
@@ -60,10 +60,9 @@ export function lateMoment(r) {
   if (WALLS.some((w) => Math.hypot(Math.max(w.x - p.x, 0, p.x - (w.x + w.w)), Math.max(w.y - p.y, 0, p.y - (w.y + w.h))) < 50)) return false;
   // Out on the hall floor, well clear of the dark loading bay, the shutter and the van.
   if (p.y < 170 || p.y > 660 || p.x < 540 || p.x > 1000) return false;
-  // The camera now shows the whole floor, so every guard is in the picture: the moment must read
-  // with all of them. HALF near the middle of the frame, found first.
-  const cam = cameraFor(p, secondsLeft(r));
-  if (Math.abs(p.x - cam.cx) > cam.vw * 0.25 || Math.abs(p.y - cam.cy) > cam.vh * 0.3) return false;
+  // The whole floor is in the picture, so the moment must read with every guard. HALF near the
+  // middle of the floor, found first.
+  if (Math.abs(p.x - 640) > 320 || Math.abs(p.y - 412) > 185) return false;
   const guards = r.guards.filter((w) => w.active && w.kind !== 'camera');
   // Close enough to feel, never touching: no guard within 110 px of HALF, and the guards spread
   // over the floor (at least 150 px apart), not one knot of bodies.
@@ -75,7 +74,7 @@ export function lateMoment(r) {
   if (p.weight < 4.5) return false;
   // Every cone separate, the ceiling camera's included: no two overlap, so each reads as its own threat.
   const walls = wallsOf(r);
-  const beams = r.guards.filter((w) => w.active).map((w) => conePolygon(w, coneRange(r.patrol, w.kind), walls, 18));
+  const beams = r.guards.filter((w) => w.active).map((w) => conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18));
   // The way to the van plainly open: a straight line from HALF through the shutter gap, no wall on it.
   if (wallBlocks(p.x, p.y, VAN.x, VAN.y, walls)) return false;
   for (let i = 0; i < beams.length; i += 1) {

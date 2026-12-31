@@ -3,7 +3,17 @@
 // wall in the way. The renderer fills exactly conePolygon(); the run asks coneSees(), which uses
 // the same range, angle and walls.
 
-export const CONE = { range: 196, torchRange: 254, cameraRange: 236, halfAngle: 0.42 };
+export const CONE = { range: 196, torchRange: 254, cameraRange: 236, halfAngle: 0.42, torchReach: 30 };
+
+/**
+ * Where a cone starts: the torch in the guard's hand, held out `torchReach` toward the look (the
+ * renderer draws the torch exactly here), or the camera's lens. Every cone, drawn or catching,
+ * starts from this point.
+ */
+export function torchOf(guard) {
+  const reach = guard.kind === 'camera' ? 0 : CONE.torchReach;
+  return { x: guard.x + Math.cos(guard.look) * reach, y: guard.y + Math.sin(guard.look) * reach, look: guard.look };
+}
 
 /** The cone's length: cameras see far; guards' torches come on at SUSPICIOUS (patrol x1.25). */
 export function coneRange(patrol, kind = 'patrol') {

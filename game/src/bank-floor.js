@@ -5,28 +5,20 @@
 
 export const VIEW = { width: 1280, height: 720 };
 export const FIELD = { left: 0, top: 104, right: 1280, bottom: 720 };
+/** The HUD panel across the top of the screen. Nothing of the floor is ever drawn under it. */
+export const PANEL = { height: 84 };
 /**
- * The camera: the whole floor, standing still, all minute. The floor (1280 x 616) was laid out
- * for one screen, so at zoom 1 every guard, beam, bag and the van are always in view and nothing
- * off the screen can catch HALF. getawayZoom equals zoom: no pull in the last quarter to throw
- * off the player's aim. (The follow-and-pull machinery stays for any zoom above 1.)
+ * The whole floor, standing still, all minute: the plan (1280 x 616 from FIELD.top) drawn at 0.95
+ * from (x, y) on the screen. Above it, below the panel, the back wall leaves room for the
+ * standing figures' heads and HALF's pile, so no person, beam or loot ever goes under the panel.
  */
-export const CAMERA = { zoom: 1, getawayZoom: 1, pullFrom: 16, pullSeconds: 2, leanX: 430, lean: 0.65 };
-
-/** Where the camera looks and how close, for a run at its current moment (shared by the renderer and the screenshot picker). */
-export function cameraFor(player, left) {
-  const pull = Math.min(1, Math.max(0, (CAMERA.pullFrom - left) / CAMERA.pullSeconds));
-  const zoom = CAMERA.zoom - (CAMERA.zoom - CAMERA.getawayZoom) * pull;
-  const fh = VIEW.height - FIELD.top;
-  const vw = VIEW.width / zoom;
-  const vh = fh / zoom;
-  const aimX = player.x * (1 - CAMERA.lean * pull) + CAMERA.leanX * CAMERA.lean * pull;
-  // The view stays on the floor: no band of ink past the building at any zoom.
-  const clamp = (v, lo, hi) => (lo >= hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
-  const cx = clamp(aimX, vw / 2, VIEW.width - vw / 2);
-  const cy = clamp(player.y, FIELD.top + vh / 2, VIEW.height - vh / 2);
-  return { pull, zoom, cx, cy, vw, vh, fh };
+export const FLOOR_VIEW = { scale: 0.95, x: 32, y: 136 };
+/** A floor-plan point on the screen. */
+export function toScreen(x, y) {
+  return [FLOOR_VIEW.x + x * FLOOR_VIEW.scale, FLOOR_VIEW.y + (y - FIELD.top) * FLOOR_VIEW.scale];
 }
+/** Where HALF's body may stand: low enough that the tallest pile clears the panel, high enough that the feet stay on the screen. */
+export const WALKABLE = { top: 168, bottom: 666 };
 
 /** The van's open back doors: carry bags in here and they are banked. */
 export const VAN = { x: 236, y: 412, r: 78 };
@@ -36,7 +28,12 @@ export const SHUTTER = { x: 292, w: 26, top: 300, bottom: 524, closeFrom: 50, cl
 
 /** The vault door the drill is on, and where the drill sits (stand here to kick it when it jams). */
 export const VAULT_DOOR = { x: 1090, y: 412, r: 74 };
-export const DRILL = { x: 1006, y: 412, kickRadius: 64, kickSeconds: 0.7, runSeconds: 19 };
+/**
+ * The drill bores for `runSeconds` of running time. It jams once about halfway (and late again
+ * in `secondJamChance` of runs); touching it for `kickSeconds` restarts it, and left alone FULL
+ * restarts it after `selfRestart` seconds.
+ */
+export const DRILL = { x: 1006, y: 412, kickRadius: 64, kickSeconds: 0.5, runSeconds: 25, selfRestart: 15, secondJamChance: 0.3 };
 export const VAULT_SPOTS = [{ x: 1200, y: 250 }, { x: 1214, y: 412 }, { x: 1200, y: 580 }];
 
 export const PLAYER_START = { x: 380, y: 412 };
