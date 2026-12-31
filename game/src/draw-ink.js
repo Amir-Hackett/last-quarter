@@ -5,7 +5,8 @@ import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVault
 import { CONE, coneRange, conePolygon } from './guard-cones.js';
 import { CASH, drawCrewFromAbove, drawGuardFromAbove, drawLootFromAbove } from './people-topdown.js';
 import { drawArrestPhoto } from './plate-mask.js';
-import { drawGreedTitle, duffel } from './cover-greed.js';
+import { duffel } from './cover-greed.js';
+import { drawFaceTitle } from './cover-face.js';
 import { DRILL, FIELD, GUARDS, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, cameraFor } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
@@ -575,12 +576,10 @@ export function createRenderer(canvas) {
     });
   }
 
-  /** The title screen: the job's own floor and cones behind, HALF and a guard large, the title, the hook, one key. */
+  /** The title screen: HALF facing us with the cash, a guard's beam just missing, the title, the hook, one key. */
   function drawTitle(run, t) {
-    // The panel: torch burst, HALF and the guard in black ink, the notes in the air, the
-    // lettering, the hook along the bottom. Then the one key prompt.
-    drawGreedTitle(ctx, VIEW.width, VIEW.height, t);
-    keyButton(215, 556, 'PRESS SPACE', t);
+    drawFaceTitle(ctx, VIEW.width, VIEW.height, t);
+    keyButton(200, 560, 'PRESS SPACE', t);
   }
 
   /** The one bright key prompt, used on the title and on game over. */
