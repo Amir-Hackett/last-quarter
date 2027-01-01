@@ -18,7 +18,7 @@ export function toScreen(x, y) {
   return [FLOOR_VIEW.x + x * FLOOR_VIEW.scale, FLOOR_VIEW.y + (y - FIELD.top) * FLOOR_VIEW.scale];
 }
 /** Where HALF's body may stand: low enough that the tallest pile clears the panel, high enough that the feet stay on the screen. */
-export const WALKABLE = { top: 190, bottom: 666 };
+export const WALKABLE = { top: 175, bottom: 666 };
 
 /** The van's open back doors: carry bags in here and they are banked. */
 export const VAN = { x: 236, y: 412, r: 78 };
@@ -33,7 +33,7 @@ export const VAULT_DOOR = { x: 1090, y: 412, r: 74 };
  * in `secondJamChance` of runs); touching it for `kickSeconds` restarts it, and left alone FULL
  * restarts it after `selfRestart` seconds.
  */
-export const DRILL = { x: 1006, y: 412, kickRadius: 64, kickSeconds: 0.5, runSeconds: 25, selfRestart: 15, secondJamChance: 0.3 };
+export const DRILL = { x: 1006, y: 412, kickRadius: 64, kickSeconds: 0.5, runSeconds: 25, selfRestart: 10, secondJamChance: 0.3 };
 export const VAULT_SPOTS = [{ x: 1200, y: 250 }, { x: 1214, y: 412 }, { x: 1200, y: 580 }];
 
 export const PLAYER_START = { x: 380, y: 412 };
