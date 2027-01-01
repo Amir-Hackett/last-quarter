@@ -33,7 +33,7 @@ export const VAULT_DOOR = { x: 1090, y: 412, r: 74 };
  * in `secondJamChance` of runs); touching it for `kickSeconds` restarts it, and left alone FULL
  * restarts it after `selfRestart` seconds.
  */
-export const DRILL = { x: 1006, y: 412, kickRadius: 64, kickSeconds: 0.5, runSeconds: 25, selfRestart: 10, secondJamChance: 0.3 };
+export const DRILL = { x: 1006, y: 412, kickRadius: 64, kickSeconds: 0.5, runSeconds: 25, selfRestart: 8, lateRestart: 4, secondJamChance: 0.3 };
 export const VAULT_SPOTS = [{ x: 1200, y: 250 }, { x: 1214, y: 412 }, { x: 1200, y: 580 }];
 
 export const PLAYER_START = { x: 380, y: 412 };
