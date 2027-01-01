@@ -154,27 +154,32 @@ function drawGuard(ctx, t) {
   const cloth = (col) => () => { ctx.fillStyle = col; ctx.fillRect(0, 0, 1600, 1000); };
   const BACK_LEG = [[1170, 590], [1240, 596], [1300, 720], [1322, 800], [1330, 900], [1252, 900], [1250, 816], [1206, 720]];
   const FRONT_LEG = [[1086, 580], [1156, 600], [1110, 700], [1066, 800], [1050, 900], [968, 900], [990, 800], [1030, 690]];
-  litShape(ctx, (c, dx, dy) => smoothPath(c, BACK_LEG, dx, dy), fromTorch, { paint: cloth('#222a42'), rim: '#ffd27a', inkDepth: 40, rimWidth: 8 });
+  litShape(ctx, (c, dx, dy) => smoothPath(c, BACK_LEG, dx, dy), fromTorch, { paint: cloth('#2c3c66'), rim: '#ffd27a', inkDepth: 40, rimWidth: 8 });
   litShape(ctx, (c, dx, dy) => smoothPath(c, FRONT_LEG, dx, dy), fromTorch, {
-    paint: cloth('#2a3350'), rim: '#ffd27a', inkDepth: 40, rimWidth: 12,
+    paint: cloth('#34467a'), rim: '#ffd27a', inkDepth: 40, rimWidth: 12,
     detail: () => fold(ctx, [1040, 760], [1060, 790], [1090, 800], 3),
   });
   const COAT = [[1066, 318], [1120, 300], [1166, 296], [1224, 292], [1270, 304], [1294, 372], [1302, 460], [1334, 580], [1376, 700], [1320, 712], [1250, 660], [1186, 604], [1124, 644], [1062, 700], [1036, 676], [1054, 560], [1068, 450], [1056, 380]];
   litShape(ctx, (c, dx, dy) => smoothPath(c, COAT, dx, dy), fromTorch, {
     paint: () => {
-      ctx.fillStyle = '#2e3a5e';
+      ctx.fillStyle = '#4a6cb0';
       ctx.fillRect(0, 0, 1600, 1000);
-      ctx.fillStyle = '#161c30';
+      ctx.fillStyle = '#3a5290';
       poly(ctx, [[1150, 306], [1196, 304], [1206, 470], [1196, 600], [1150, 640], [1128, 600], [1134, 470]]);
       ctx.fill();
-      ctx.fillStyle = '#0c1020';
-      ctx.fillRect(1120, 500, 100, 18);
-      ctx.fillStyle = '#c9b27a';
-      ctx.fillRect(1160, 500, 16, 18);
       ctx.fillStyle = '#ffd45e';
-      poly(ctx, [[1100, 360], [1116, 352], [1128, 368], [1116, 390], [1100, 384]]);
+      for (let y = 340; y < 620; y += 46) {
+        ctx.beginPath();
+        ctx.arc(1168, y, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      poly(ctx, [[1094, 352], [1116, 340], [1136, 360], [1120, 398], [1094, 390]]);
       ctx.fill();
-      ctx.fillStyle = '#20294a';
+      ctx.fillStyle = '#141820';
+      ctx.fillRect(1120, 500, 100, 18);
+      ctx.fillStyle = '#e0c070';
+      ctx.fillRect(1160, 500, 16, 18);
+      ctx.fillStyle = '#3a5290';
       poly(ctx, [[1110, 298], [1150, 340], [1172, 292], [1200, 340], [1240, 294]]);
       ctx.fill();
       ctx.fillStyle = RED;
@@ -182,7 +187,7 @@ function drawGuard(ctx, t) {
       ctx.fillRect(1232, 300, 40, 9);
     },
     rim: '#ffd27a',
-    inkDepth: 90,
+    inkDepth: 40,
     rimWidth: 12,
     detail: () => {
       fold(ctx, [1140, 310], [1128, 470], [1120, 640], 3);
@@ -192,15 +197,15 @@ function drawGuard(ctx, t) {
     },
   });
   const REACH = [[1150, 400], [1170, 436], [1096, 482], [1046, 494], [1034, 468], [1080, 446], [1128, 404]];
-  litShape(ctx, (c, dx, dy) => smoothPath(c, REACH, dx, dy), fromTorch, { paint: cloth('#27324f'), rim: '#ffd27a', inkDepth: 24, rimWidth: 8 });
+  litShape(ctx, (c, dx, dy) => smoothPath(c, REACH, dx, dy), fromTorch, { paint: cloth('#4262a4'), rim: '#ffd27a', inkDepth: 24, rimWidth: 8 });
   ctx.save();
   ctx.translate(1030, 484);
   ctx.scale(0.62, 0.62);
-  drawReachingHand(ctx, 0, 0, fromTorch);
+  drawReachingHand(ctx, 0, 0, fromTorch, '#d89a6a');
   ctx.restore();
   const ARM = [[1084, 304], [1104, 352], [1058, 414], [1022, 408], [986, 362], [968, 354], [972, 328], [1002, 334], [1036, 368], [1056, 342], [1062, 312]];
   litShape(ctx, (c, dx, dy) => smoothPath(c, ARM, dx, dy), fromTorch, {
-    paint: cloth('#2e3a5e'), rim: '#ffd27a', inkDepth: 30, rimWidth: 10,
+    paint: cloth('#4a6cb0'), rim: '#ffd27a', inkDepth: 30, rimWidth: 10,
     detail: () => fold(ctx, [1030, 392], [1046, 384], [1060, 392], 3),
   });
   ctx.fillStyle = '#1a1e28';
@@ -214,12 +219,12 @@ function drawGuard(ctx, t) {
   poly(ctx, [[1144, 250], [1186, 250], [1192, 292], [1146, 292]]);
   ctx.fill();
   const face = ctx.createLinearGradient(1120, 270, 1150, 180);
-  face.addColorStop(0, '#ffd8a0');
-  face.addColorStop(0.45, '#c98a5c');
-  face.addColorStop(1, '#3a2420');
+  face.addColorStop(0, '#ffe4b4');
+  face.addColorStop(0.5, '#e8a874');
+  face.addColorStop(1, '#a86a48');
   ctx.fillStyle = face;
   smoothPathFill(ctx, [[1124, 200], [1182, 186], [1206, 214], [1204, 252], [1184, 280], [1150, 286], [1126, 270], [1116, 240]]);
-  ctx.fillStyle = 'rgba(20,10,10,0.6)';
+  ctx.fillStyle = 'rgba(60,20,10,0.35)';
   poly(ctx, [[1182, 200], [1206, 214], [1204, 252], [1188, 270], [1194, 232]]);
   ctx.fill();
   ctx.strokeStyle = 'rgba(40,16,10,0.75)';
@@ -267,31 +272,30 @@ function drawGuard(ctx, t) {
   ctx.fillStyle = 'rgba(60,24,12,0.7)';
   poly(ctx, [[1130, 214], [1122, 236], [1134, 240], [1140, 220]]);
   ctx.fill();
-  ctx.fillStyle = 'rgba(10,8,12,0.5)';
-  poly(ctx, [[1116, 198], [1208, 198], [1206, 224], [1118, 228]]);
-  ctx.fill();
-  ctx.fillStyle = '#efe2cc';
-  for (const ex of [1136, 1168]) {
+  // Wide, furious eyes glaring at HALF, brows knotted hard down.
+  for (const ex of [1136, 1170]) {
+    ctx.fillStyle = '#fff8ec';
     ctx.beginPath();
-    ctx.ellipse(ex, 222, 7, 3, 0.1, 0, Math.PI * 2);
+    ctx.ellipse(ex, 224, 10, 6, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2a1008';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#120808';
+    ctx.beginPath();
+    ctx.arc(ex - 4, 225, 4, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#120808';
-  for (const ex of [1134, 1166]) {
-    ctx.beginPath();
-    ctx.arc(ex, 222, 2.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = '#0a0608';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#1a0c08';
+  ctx.lineWidth = 8;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(1126, 208);
-  ctx.lineTo(1148, 218);
-  ctx.moveTo(1180, 206);
-  ctx.lineTo(1158, 217);
+  ctx.moveTo(1122, 206);
+  ctx.lineTo(1150, 218);
+  ctx.moveTo(1186, 204);
+  ctx.lineTo(1160, 217);
   ctx.stroke();
-  litShape(ctx, (c, dx, dy) => smoothPath(c, [[1114, 198], [1116, 168], [1140, 148], [1176, 144], [1206, 154], [1214, 198]], dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#1e2640'; ctx.fillRect(0, 0, 1600, 1000); ctx.fillStyle = '#c9a24a'; ctx.fillRect(1100, 184, 140, 12); }, rim: '#ffd27a', inkDepth: 40, rimWidth: 6 });
+  litShape(ctx, (c, dx, dy) => smoothPath(c, [[1114, 198], [1116, 168], [1140, 148], [1176, 144], [1206, 154], [1214, 198]], dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#34487e'; ctx.fillRect(0, 0, 1600, 1000); ctx.fillStyle = '#e0b850'; ctx.fillRect(1100, 184, 140, 12); }, rim: '#ffd27a', inkDepth: 40, rimWidth: 6 });
   litShape(ctx, (c, dx, dy) => poly2(c, [[1110, 194], [1092, 208], [1100, 214], [1216, 210], [1216, 198]], dx, dy), fromTorch, { paint: () => { ctx.fillStyle = '#0e1220'; ctx.fillRect(0, 0, 1600, 1000); }, rim: '#ffd27a', inkDepth: 10, rimWidth: 4, outline: 3 });
   ctx.restore();
   const hg = ctx.createRadialGradient(TORCH.x, TORCH.y, 0, TORCH.x, TORCH.y, 60 + Math.sin(t * 9) * 3);
@@ -604,7 +608,7 @@ function poly2(ctx, pts, dx, dy) {
 }
 
 /** HALF's gloved hand thrown out toward us and the van: a broad palm, five tapered fingers spread. */
-function drawReachingHand(ctx, x, y, toLight) {
+function drawReachingHand(ctx, x, y, toLight, tone = '#1c2334') {
   const FINGERS = [[-2.55, 76, 9], [-2.88, 84, 9.5], [2.98, 80, 9.5], [2.68, 68, 8.5], [-1.95, 58, 11]];
   const finger = ([a, len, w]) => {
     const ca = Math.cos(a);
@@ -621,8 +625,8 @@ function drawReachingHand(ctx, x, y, toLight) {
     for (const f of FINGERS) smoothPath(c, finger(f), dx, dy);
   };
   litShape(ctx, shape, toLight, {
-    paint: () => { ctx.fillStyle = '#1c2334'; ctx.fillRect(0, 0, 1280, 720); },
-    inkDepth: 34,
+    paint: () => { ctx.fillStyle = tone; ctx.fillRect(-400, -400, 1700, 1200); },
+    inkDepth: tone === '#1c2334' ? 34 : 10,
     rimWidth: 7,
     detail: () => fold(ctx, [x + 18, y - 24], [x + 26, y], [x + 16, y + 24], 3),
   });
