@@ -1,94 +1,82 @@
-// Scripted players for the seeded screenshot scenes and the tests. `careful` looks ahead: for each
-// of nine moves it plays the real rules forward on a copy of the run and keeps the move that gets
-// closer to its goal without being seen. `rusher` runs straight at the nearest loot and never looks.
-import { DRILL, VAN } from './bank-floor.js';
-import { secondsLeft, stepRun, wallsOf } from './stealth-run.js';
-import { wallBlocks } from './guard-cones.js';
+// Scripted players: `careful` plays each move forward on a copy and keeps the best unseen one;
+// `rusher` runs at the nearest loot and never looks.
+import { DRILL, VAN, nextWaypoint, roomAt } from './bank-floor.js';
+import { STEP, carrying, secondsLeft, stepRun } from './stealth-run.js';
 
 const MOVES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-/** Where the pilot wants to go: the van when laden or late, the drill when it jams, else the nearest loot. */
 export function pilotGoal(run, greed = 3, toTheWire = false) {
   const p = run.player;
   const toVan = Math.hypot(p.x - VAN.x, p.y - VAN.y);
   // toTheWire: too greedy to watch the clock, still grabbing as the shutter comes down.
   if (p.carry.length > 0 && (p.weight >= greed || (!toTheWire && secondsLeft(run) < 2.5 + toVan / 110))) return { x: VAN.x, y: VAN.y };
+  // The best pay for the walk: rooms away count as a long way round.
   let best = null;
-  let bestD = Infinity;
+  let bestScore = -Infinity;
   for (const l of run.loot) {
-    const d = Math.hypot(l.x - p.x, l.y - p.y) * (l.kind === 'gold' ? 0.6 : 1);
-    if (d < bestD) {
-      bestD = d;
+    if (l.dropped && l.age < 0.35) continue;
+    const d = Math.hypot(l.x - p.x, l.y - p.y) + Math.abs(roomAt(l.x, l.y) - roomAt(p.x, p.y)) * 60;
+    const score = l.value / (d + 260);
+    if (score > bestScore) {
+      bestScore = score;
       best = l;
     }
   }
-  if (run.drill.jammed && p.weight < greed) {
-    const dd = Math.hypot(DRILL.x - p.x, DRILL.y - p.y) * 0.2;
-    if (dd < bestD) best = { x: DRILL.x - 40, y: DRILL.y };
-  }
+  if (run.drill.jammed && p.weight < greed && Math.hypot(DRILL.x - p.x, DRILL.y - p.y) < 420) best = { x: DRILL.x - 40, y: DRILL.y };
   return best ?? { x: VAN.x, y: VAN.y };
 }
 
-/** A point to steer at: the goal itself, or a corner round the first wall in the way. */
-function steerPoint(p, goal, walls) {
-  for (const w of walls) {
-    if (!wallBlocks(p.x, p.y, goal.x, goal.y, [w])) continue;
-    if (w.w !== undefined) {
-      const m = 44;
-      const corners = [[w.x - m, w.y - m], [w.x + w.w + m, w.y - m], [w.x - m, w.y + w.h + m], [w.x + w.w + m, w.y + w.h + m]];
-      let best = corners[0];
-      let bestLen = Infinity;
-      for (const [cx, cy] of corners) {
-        if (wallBlocks(p.x, p.y, cx, cy, [w])) continue;
-        const len = Math.hypot(cx - p.x, cy - p.y) + Math.hypot(goal.x - cx, goal.y - cy);
-        if (len < bestLen) {
-          bestLen = len;
-          best = [cx, cy];
-        }
-      }
-      return { x: best[0], y: best[1] };
-    }
-    const gx = goal.x - p.x;
-    const gy = goal.y - p.y;
-    const len = Math.hypot(gx, gy) || 1;
-    const nx = -gy / len;
-    const ny = gx / len;
-    const side = (w.x - p.x) * nx + (w.y - p.y) * ny > 0 ? -1 : 1;
-    return { x: w.x + nx * side * (w.r + 46), y: w.y + ny * side * (w.r + 46) };
-  }
-  return goal;
+function steerPoint(p, goal, run) {
+  return nextWaypoint(p, goal, run.drill.open);
 }
 
-/** The careful pilot's move (dx, dy) for this moment. */
-export function carefulMove(run, greed = 3, lookahead = 40, toTheWire = false) {
+function tryMove(run, m, lookahead, aim) {
+  const copy = structuredClone(run);
+  let seen = 0;
+  for (let i = 0; i < lookahead && !copy.over; i += 1) {
+    const on = i < lookahead / 2;
+    stepRun(copy, on ? m[0] : 0, on ? m[1] : 0, STEP, i === 0 && m[2]);
+    if (copy.player.seenBy >= 0) seen += 1;
+  }
+  const caught = copy.over && copy.endReason === 'caught';
+  const q = copy.player;
+  const kicked = copy.kicks > run.kicks ? 3000 : (copy.drill.kick - run.drill.kick) * 900;
+  return { seen, cost: (caught ? 1e6 : 0) + seen * 30 + q.suspicion * 900 + Math.hypot(q.x - aim.x, q.y - aim.y) - copy.banked * 0.5 - carrying(copy) * 0.4 - kicked };
+}
+
+/** The careful pilot's move [dx, dy, dash]: the unseen walk to its goal, else the best dash. */
+export function carefulMove(run, greed = 3, lookahead = 40, toTheWire = false, dash = true) {
   const p = run.player;
-  const aim = steerPoint(p, pilotGoal(run, greed, toTheWire), wallsOf(run));
+  const aim = steerPoint(p, pilotGoal(run, greed, toTheWire), run);
   let best = MOVES[0];
   let bestCost = Infinity;
+  let bestSeen = 0;
   for (const m of MOVES) {
-    const copy = structuredClone(run);
-    let caught = false;
-    let seen = 0;
-    for (let i = 0; i < lookahead && !copy.over; i += 1) {
-      stepRun(copy, i < lookahead / 2 ? m[0] : 0, i < lookahead / 2 ? m[1] : 0);
-      if (copy.player.seenBy >= 0) seen += 1;
-    }
-    if (copy.over && copy.endReason === 'caught') caught = true;
-    const q = copy.player;
-    const kicked = copy.kicks > run.kicks ? 3000 : (copy.drill.kick - run.drill.kick) * 900;
-    const cost = (caught ? 1e6 : 0) + seen * 60 + q.suspicion * 900 + Math.hypot(q.x - aim.x, q.y - aim.y) - copy.banked * 0.5 - kicked;
-    if (cost < bestCost) {
-      bestCost = cost;
+    const t = tryMove(run, m, lookahead, aim);
+    if (t.cost < bestCost) {
+      bestCost = t.cost;
+      bestSeen = t.seen;
       best = m;
+    }
+  }
+  // A dash when every walk is seen, or when the best it can do is wait (loaded, only once it has
+  // stood two seconds: it costs a bag).
+  if (dash && (bestSeen > 0 || p.suspicion > 0 || (best === MOVES[0] && (!p.carry.length || run.loiter.t > 2))) && p.rest <= 0 && p.dash <= 0) {
+    for (const m of MOVES.slice(1)) {
+      const t = tryMove(run, [m[0], m[1], true], lookahead, aim);
+      if (t.cost < bestCost - 40) {
+        bestCost = t.cost;
+        best = [m[0], m[1], true];
+      }
     }
   }
   return best;
 }
 
-/** The rusher's move: straight at the nearest loot (round pillars), cones ignored. */
+/** The rusher's move: straight at the best loot through the doors, cones ignored. */
 export function rusherMove(run) {
   const p = run.player;
-  const aim = steerPoint(p, pilotGoal(run, 99), wallsOf(run));
+  const aim = steerPoint(p, pilotGoal(run, 99), run);
   const dx = aim.x - p.x;
   const dy = aim.y - p.y;
   return [Math.abs(dx) > 6 ? Math.sign(dx) : 0, Math.abs(dy) > 6 ? Math.sign(dy) : 0];

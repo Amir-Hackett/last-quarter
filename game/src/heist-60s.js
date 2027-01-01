@@ -1,13 +1,7 @@
-// Last Quarter: a 60-second stealth heist on one bank floor, all in view. The player is HALF, in
-// the half-black mask; the hazards are the guards' torch cones and a camera; every bag pays more
-// and slows you down; the score is what is IN THE VAN; the patrol speed (PATROL xN.NN) climbs all
-// minute through four stages, and in the last quarter a sergeant sweeps the van. Keep the vault
-// drill running and the vault opens for gold. Title -> the job -> game over -> Space, again.
-// The rules advance in fixed 1/60 s steps from a seed; the screen is drawn from the run each frame.
-//
+// Last Quarter: a 60-second stealth heist on one bank floor. Fixed 1/60 s steps from a seed.
 // ?seed=N fixes the run. ?shot=title|play|end (with &seed=N) stages that screenshot and sets
 // window.__shotReady once it is painted.
-import { EV_BANK, EV_CAUGHT, EV_CLOSE_CALL, EV_JAM, EV_KICK, EV_SNATCH, EV_SPOTTED, EV_STAGE, EV_TIME_UP, EV_VAULT, STEP, createRun, secondsLeft, stepRun } from './stealth-run.js';
+import { EV_BANK, EV_CAUGHT, EV_CLOSE_CALL, EV_DASH, EV_DASH_BEAM, EV_JAM, EV_KICK, EV_NOISE, EV_POCKET, EV_SNATCH, EV_SPOTTED, EV_STAGE, EV_TIME_UP, EV_VAULT, STEP, createRun, secondsLeft, stepRun } from './stealth-run.js';
 import { createRenderer } from './draw-ink.js';
 import { createKeys } from './keys.js';
 import { sfx, startSfx, toggleMute } from './sfx.js';
@@ -47,6 +41,10 @@ function playSounds(ev, run) {
   if (ev & EV_SPOTTED) sfx.spotted();
   if (ev & EV_JAM) sfx.jam();
   if ((ev & EV_KICK) && Math.floor(run.time * 6) !== Math.floor((run.time - STEP) * 6)) sfx.kick();
+  if (ev & EV_DASH) sfx.dash();
+  if (ev & EV_DASH_BEAM) sfx.thud();
+  if (ev & EV_NOISE) sfx.glass();
+  if (ev & EV_POCKET) sfx.pocket();
 }
 
 /** The live game: title, a 60-second run, game over, restart. */
@@ -58,6 +56,7 @@ function runGame() {
   let acc = 0;
   let last = performance.now();
   let clock = 0;
+  let dashNext = false;
 
   function startRun() {
     game.run = createRun(game.seed);
@@ -95,10 +94,14 @@ function runGame() {
     } else if (game.screen === 'play') {
       acc += dt;
       const [dx, dy] = keys.direction();
+      if (pressed.dash) dashNext = true;
       while (acc >= STEP && game.screen === 'play') {
         acc -= STEP;
-        const ev = stepRun(game.run, dx, dy);
+        const ev = stepRun(game.run, dx, dy, STEP, dashNext);
+        dashNext = false;
         playSounds(ev, game.run);
+        // Through a beam mid-dash: the frame holds for a moment.
+        if (ev & EV_DASH_BEAM) acc -= 0.08;
         if (game.run.over) gameOver();
       }
     } else if (game.screen === 'over') {

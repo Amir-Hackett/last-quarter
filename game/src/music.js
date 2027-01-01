@@ -1,8 +1,5 @@
-// The score, synthesised with Web Audio and written for this game: a D-minor heist ostinato whose
-// layers follow the job. The tempo rides the patrol speed (96 bpm at x1.00, quicker as the floor
-// heats up). Bass always; ticks join at SUSPICIOUS; a low, dissonant pad at ALARM; hard stabs at
-// FULL RESPONSE and in the last ten seconds. Game over thins it to the pad alone. It plays through
-// the sound effects' master gain, so M mutes both.
+// The score: a D-minor ostinato on Web Audio whose tempo rides the patrol speed and whose layers
+// join stage by stage.
 import { audioOut } from './sfx.js';
 
 // One bar of sixteenths: bass notes as semitones above D2 (null = rest).
@@ -103,7 +100,6 @@ export function startMusic() {
   const fade = (g, v) => g.gain.setTargetAtTime(v, audio.currentTime, 0.4);
 
   return {
-    /** Called every frame with the game: sets the layers from the job's state, schedules notes ahead. */
     follow(game) {
       const run = game.run;
       const playing = game.screen === 'play';

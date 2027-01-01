@@ -1,6 +1,4 @@
-// Sound effects, synthesised with Web Audio (no audio files): a bag grab, the van's thump, a
-// close-call whoosh, the drill jamming and being kicked, the vault giving way, the stage klaxon,
-// the caught sting. Audio starts on the first key.
+// Sound effects synthesised with Web Audio (no files); audio starts on the first key.
 let audio = null;
 let master = null;
 let muted = false;
@@ -82,4 +80,8 @@ export const sfx = {
   caught() { tone(220, 0, 0.6, 'sawtooth', 0.3, -150); tone(233, 0, 0.6, 'sawtooth', 0.25, -160); noise(0, 0.5, 0.3, 900, 200); },
   timeUp() { [784, 659, 523].forEach((f, i) => tone(f, i * 0.12, 0.3, 'triangle', 0.2)); },
   tick() { tone(1600, 0, 0.04, 'square', 0.06); },
+  dash() { noise(0, 0.18, 0.45, 2600, 500); tone(160, 0, 0.12, 'sine', 0.3, -90); },
+  thud() { noise(0, 0.12, 0.4, 500, 120); tone(70, 0, 0.14, 'sine', 0.35, -20); },
+  glass() { noise(0, 0.3, 0.35, 6000, 2500); [2637, 3136, 2349].forEach((f, i) => tone(f, i * 0.04, 0.12, 'square', 0.05)); },
+  pocket() { tone(392, 0, 0.12, 'square', 0.1, -80); tone(262, 0.1, 0.2, 'square', 0.1, -60); },
 };

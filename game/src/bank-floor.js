@@ -1,89 +1,115 @@
-// The job site: the night floor of the Harrow Street Depository, seen from above, one screen.
-// Left: the loading bay with the crew's van (the only place the haul counts). Middle: the
-// banking hall, its teller counter and columns. Right: the vault door with the crew's drill on it.
-// Walls are rectangles {x, y, w, h} or circles {x, y, r}: they stop people and they stop beams.
+// The bank floor from above: six rooms; walls {x, y, w, h} stop people and beams.
 
 export const VIEW = { width: 1280, height: 720 };
 export const FIELD = { left: 0, top: 104, right: 1280, bottom: 720 };
-/** The HUD panel across the top of the screen. Nothing of the floor is ever drawn under it. */
 export const PANEL = { height: 84 };
-/**
- * The whole floor, standing still, all minute: the plan (1280 x 616 from FIELD.top) drawn at 0.95
- * from (x, y) on the screen. Above it, below the panel, the back wall leaves room for the
- * standing figures' heads and HALF's pile, so no person, beam or loot ever goes under the panel.
- */
+/** The whole plan, still all minute, drawn at 0.95 from (x, y) on the screen. */
 export const FLOOR_VIEW = { scale: 0.95, x: 32, y: 136 };
-/** A floor-plan point on the screen. */
 export function toScreen(x, y) {
   return [FLOOR_VIEW.x + x * FLOOR_VIEW.scale, FLOOR_VIEW.y + (y - FIELD.top) * FLOOR_VIEW.scale];
 }
-/** Where HALF's body may stand: low enough that the tallest pile clears the panel, high enough that the feet stay on the screen. */
-export const WALKABLE = { top: 175, bottom: 666 };
+/** Where HALF's body may stand. */
+export const WALKABLE = { top: 150, bottom: 684 };
 
 /** The van's open back doors: carry bags in here and they are banked. */
-export const VAN = { x: 236, y: 412, r: 78 };
+export const VAN = { x: 236, y: 412, r: 70 };
 
-/** The loading-bay shutter: open across this gap until the last ten seconds, then it closes. */
-export const SHUTTER = { x: 292, w: 26, top: 300, bottom: 524, closeFrom: 50, closedAt: 60 };
-
-/** The vault door the drill is on, and where the drill sits (stand here to kick it when it jams). */
-export const VAULT_DOOR = { x: 1090, y: 412, r: 74 };
-/**
- * The drill bores for `runSeconds` of running time. It jams once about halfway (and late again
- * in `secondJamChance` of runs); touching it for `kickSeconds` restarts it, and left alone FULL
- * restarts it after `selfRestart` seconds.
- */
-export const DRILL = { x: 1006, y: 412, kickRadius: 64, kickSeconds: 0.5, runSeconds: 25, selfRestart: 8, lateRestart: 4, secondJamChance: 0.3 };
-export const VAULT_SPOTS = [{ x: 1200, y: 250 }, { x: 1214, y: 412 }, { x: 1200, y: 580 }];
-
-export const PLAYER_START = { x: 380, y: 412 };
-
-/** Fixed walls. The vault door is a wall too until the drill opens it (the run adds it). */
+/** The rooms, edge to edge. */
+export const ROOMS = [
+  { name: 'LOADING BAY', x: 0, y: 104, w: 311, h: 616 },
+  { name: 'TELLERS', x: 311, y: 104, w: 380, h: 299 },
+  { name: 'LOBBY', x: 311, y: 403, w: 380, h: 317 },
+  { name: 'OFFICE', x: 691, y: 104, w: 320, h: 299 },
+  { name: 'DEPOSIT BOXES', x: 691, y: 403, w: 320, h: 317 },
+  { name: 'VAULT', x: 1011, y: 104, w: 269, h: 616 },
+];
+/** Doors: gap middle, rooms joined, axis ('x': wall runs up and down), `grille` on the vault. */
+export const DOORS = [
+  { x: 311, y: 230, a: 0, b: 1, axis: 'x' },
+  { x: 311, y: 600, a: 0, b: 2, axis: 'x' },
+  { x: 480, y: 403, a: 1, b: 2, axis: 'y' },
+  { x: 691, y: 260, a: 1, b: 3, axis: 'x' },
+  { x: 691, y: 580, a: 2, b: 4, axis: 'x' },
+  { x: 860, y: 403, a: 3, b: 4, axis: 'y' },
+  { x: 1011, y: 250, a: 3, b: 5, axis: 'x', grille: true },
+  { x: 1011, y: 590, a: 4, b: 5, axis: 'x', grille: true },
+];
+export const DOOR_WIDTH = 120;
+const T = 22;
 export const WALLS = [
-  { x: 292, y: 104, w: 26, h: 196 },
-  { x: 292, y: 524, w: 26, h: 196 },
-  { x: 430, y: 214, w: 380, h: 40 },
-  { x: 560, y: 470, w: 60, h: 60 },
-  { x: 820, y: 470, w: 60, h: 60 },
-  { x: 1080, y: 104, w: 30, h: 236 },
-  { x: 1080, y: 484, w: 30, h: 236 },
+  { x: 300, y: 104, w: T, h: 66 }, { x: 300, y: 290, w: T, h: 250 }, { x: 300, y: 660, w: T, h: 60 },
+  { x: 322, y: 392, w: 98, h: T }, { x: 540, y: 392, w: 260, h: T }, { x: 920, y: 392, w: 80, h: T },
+  { x: 680, y: 104, w: T, h: 96 }, { x: 680, y: 320, w: T, h: 72 },
+  { x: 680, y: 414, w: T, h: 106 }, { x: 680, y: 640, w: T, h: 80 },
+  { x: 1000, y: 104, w: T, h: 86 }, { x: 1000, y: 310, w: T, h: 220 }, { x: 1000, y: 650, w: T, h: 70 },
 ];
+/** The vault's two grilles: walls until the drill breaks through. */
+export const GRILLES = DOORS.filter((d) => d.grille).map((d) => ({ x: d.x - T / 2, y: d.y - DOOR_WIDTH / 2, w: T, h: DOOR_WIDTH, grille: true }));
 
-/** Where cash bundles and duffels can turn up (the seeded run picks among them). */
+/** The drill on the office's vault grille: bores `runSeconds`, jams, restarts at a touch. */
+export const DRILL = { x: 972, y: 250, kickRadius: 50, kickSeconds: 0.4, runSeconds: 25, selfRestart: 8, lateRestart: 4, secondJamChance: 0.3 };
+export const PLAYER_START = { x: 236, y: 560 };
+
+export function roomAt(x, y) {
+  const i = ROOMS.findIndex((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  return i < 0 ? (x < 640 ? 0 : 5) : i;
+}
+
+/** The next point on the way to `goal` through the doors (each leg straight; `open`: grilles). */
+export function nextWaypoint(p, goal, open) {
+  const a = roomAt(p.x, p.y);
+  const b = roomAt(goal.x, goal.y);
+  if (a === b) return goal;
+  const doors = DOORS.filter((d) => open || !d.grille);
+  const from = new Map([[a, null]]);
+  const queue = [a];
+  while (queue.length && !from.has(b)) {
+    const r = queue.shift();
+    for (const d of doors) {
+      const o = d.a === r ? d.b : d.b === r ? d.a : -1;
+      if (o >= 0 && !from.has(o)) {
+        from.set(o, { r, d });
+        queue.push(o);
+      }
+    }
+  }
+  if (!from.has(b)) return goal;
+  let step = from.get(b);
+  let at = b;
+  while (step.r !== a) {
+    at = step.r;
+    step = from.get(at);
+  }
+  const d = step.d;
+  // The side of the door in room `r` is 22 px into it.
+  const side = (r) => {
+    const s = (d.axis === 'x' ? ROOMS[r].x + ROOMS[r].w / 2 > d.x : ROOMS[r].y + ROOMS[r].h / 2 > d.y) ? 1 : -1;
+    return d.axis === 'x' ? { x: d.x + s * 24, y: d.y } : { x: d.x, y: d.y + s * 24 };
+  };
+  const near = side(a);
+  // Past the near side and in the opening, keep on through (a fast step must not turn back).
+  const k = d.axis === 'x' ? 'x' : 'y';
+  const o = d.axis === 'x' ? 'y' : 'x';
+  const through = (p[k] - near[k]) * (d[k] - near[k]) > 0 && Math.abs(p[o] - d[o]) < DOOR_WIDTH / 2 - 20;
+  return through || Math.hypot(near.x - p.x, near.y - p.y) <= 6 ? side(at) : near;
+}
+
 export const LOOT_SPOTS = [
-  { x: 470, y: 160 }, { x: 620, y: 160 }, { x: 770, y: 160 }, { x: 930, y: 170 },
-  { x: 470, y: 330 }, { x: 700, y: 330 }, { x: 930, y: 320 },
-  { x: 440, y: 600 }, { x: 700, y: 640 }, { x: 960, y: 620 }, { x: 700, y: 500 },
-  { x: 380, y: 200 }, { x: 380, y: 640 },
+  { x: 390, y: 170, kind: 'cash' }, { x: 560, y: 170, kind: 'cash' }, { x: 620, y: 330, kind: 'cash' },
+  { x: 400, y: 660, kind: 'cash' }, { x: 610, y: 470, kind: 'cash' }, { x: 560, y: 668, kind: 'duffel' },
+  { x: 760, y: 470, kind: 'jewels' }, { x: 950, y: 664, kind: 'jewels' },
+  { x: 850, y: 160, kind: 'painting' }, { x: 760, y: 340, kind: 'duffel' },
+  { x: 1120, y: 190, kind: 'gold' }, { x: 1200, y: 420, kind: 'gold' }, { x: 1110, y: 650, kind: 'gold' },
 ];
 
-/**
- * The guards and the camera. A guard walks a loop and swings a torch around their heading; the
- * camera stays on its bracket and pans. `joins` is the patrol speed at which they show up.
- */
+/** Guards walk loops swinging torches; the camera pans. `joins`: the patrol speed they arrive at. */
 export const GUARDS = [
-  {
-    name: 'WARD', kind: 'patrol', speed: 66, amp: 0.7, rate: 1.0, joins: 0,
-    route: [{ x: 360, y: 160 }, { x: 1000, y: 160 }, { x: 1000, y: 300 }, { x: 860, y: 300 }, { x: 360, y: 300 }],
-  },
-  {
-    name: 'VOSS', kind: 'patrol', speed: 70, amp: 0.45, rate: 1.7, joins: 0,
-    // The upper line clears the columns by the larger drawn body (y 574, was 560).
-    route: [{ x: 990, y: 650 }, { x: 380, y: 650 }, { x: 380, y: 574 }, { x: 990, y: 574 }],
-  },
-  {
-    name: 'CAM 2', kind: 'camera', speed: 0, amp: 0.85, rate: 0.8, joins: 0, base: 0.55,
-    route: [{ x: 336, y: 122 }],
-  },
-  {
-    name: 'PIKE', kind: 'patrol', speed: 80, amp: 0.55, rate: 1.4, joins: 1.25,
-    // Clear of the columns' tops by the larger drawn body (y 400/426, was 412/440).
-    route: [{ x: 960, y: 400 }, { x: 420, y: 400 }, { x: 420, y: 426 }, { x: 960, y: 426 }],
-  },
-  {
-    name: 'SGT. RAINES', kind: 'patrol', speed: 96, amp: 0.4, rate: 2.2, joins: 1.85,
-    // The response sergeant comes in through the loading bay and walks past the van's doors:
-    // from FULL RESPONSE on, hanging about by the van is no longer safe.
-    route: [{ x: 160, y: 190 }, { x: 160, y: 200 }, { x: 246, y: 300 }, { x: 246, y: 530 }, { x: 160, y: 630 }],
-  },
+  // WARD and VOSS start walking away from the van (a fair first 12 s).
+  { name: 'WARD', kind: 'patrol', speed: 62, amp: 0.7, rate: 1.0, joins: 0, starts: [[1, 0.5, 1]], route: [{ x: 370, y: 165 }, { x: 640, y: 165 }, { x: 640, y: 340 }, { x: 370, y: 340 }] },
+  { name: 'VOSS', kind: 'patrol', speed: 66, amp: 0.5, rate: 1.6, joins: 0, starts: [[1, 0, 0.75]], route: [{ x: 460, y: 480 }, { x: 460, y: 555 }, { x: 950, y: 555 }, { x: 950, y: 680 }, { x: 950, y: 555 }] },
+  { name: 'CAM 2', kind: 'camera', speed: 0, amp: 0.8, rate: 0.8, joins: 0, base: 0.75, route: [{ x: 336, y: 120 }] },
+  { name: 'PIKE', kind: 'patrol', speed: 74, amp: 0.55, rate: 1.4, joins: 1.25, route: [{ x: 740, y: 170 }, { x: 950, y: 170 }, { x: 860, y: 330 }, { x: 860, y: 670 }, { x: 740, y: 670 }, { x: 740, y: 480 }, { x: 860, y: 480 }] },
+  { name: 'KOHL', kind: 'patrol', speed: 80, amp: 0.5, rate: 1.8, joins: 1.55, route: [{ x: 480, y: 240 }, { x: 480, y: 660 }, { x: 630, y: 660 }, { x: 630, y: 480 }, { x: 480, y: 480 }] },
+  // The response sergeant comes in through the loading bay and waits about the van.
+  { name: 'SGT. RAINES', kind: 'patrol', speed: 90, amp: 0.4, rate: 2.2, joins: 1.85, route: [{ x: 150, y: 190 }, { x: 250, y: 300 }, { x: 250, y: 530 }, { x: 150, y: 640 }] },
 ];
