@@ -474,16 +474,16 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.setLineDash([]);
-    // EXIT painted on the bay floor above the van, with an arrow down into its doors.
-    const ey = VAN.y - 178;
+    // EXIT stencilled on the van's side, low, where no guard's beat crosses it.
+    const ey = VAN.y + 62;
     ctx.fillStyle = GOLD;
     ctx.beginPath();
-    ctx.roundRect(VAN.x - 112, ey - 30, 150, 52, 8);
+    ctx.roundRect(VAN.x - 190, ey - 30, 150, 52, 8);
     ctx.fill();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 4;
     ctx.stroke();
-    outlinedText(ctx, 'EXIT', VAN.x - 37, ey + 12, 38, INK, { align: 'center', width: 0.1 });
+    outlinedText(ctx, 'EXIT', VAN.x - 115, ey + 12, 38, INK, { align: 'center', width: 0.1 });
     ctx.restore();
     const walls = wallsOf(run);
     run.guards.forEach((w, i) => { if (w.active) drawBeam(run, w, i, walls); });
