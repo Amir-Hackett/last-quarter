@@ -4,7 +4,8 @@
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
 import { coneRange, conePolygon, torchOf } from './guard-cones.js';
 import { CASH, drawCrew, drawGuard, drawHalf, drawLoot, halfTop } from './people-front.js';
-import { drawCaughtPanel, drawLungeTitle } from './cover-lunge.js';
+import { drawCaughtPanel } from './cover-lunge.js';
+import { drawNightTitle } from './cover-night.js';
 import { DRILL, FIELD, FLOOR_VIEW, PANEL, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, toScreen } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
@@ -676,10 +677,10 @@ export function createRenderer(canvas) {
     });
   }
 
-  /** The title screen: HALF lunging under the bags, the guard's hand closing, the title, one key, the hook. */
+  /** The title screen: HALF pinned in the beam under the tower of bags, the title, one key, the hook. */
   function drawTitle(run, t) {
-    drawLungeTitle(ctx, VIEW.width, VIEW.height, t);
-    keyButton(40, 468, 'PRESS SPACE', t, true);
+    drawNightTitle(ctx, VIEW.width, VIEW.height, t);
+    keyButton(40, 436, 'PRESS SPACE', t, true);
   }
 
   /** The one bright key prompt, used on the title and on game over; `left` puts its left edge at x. */
