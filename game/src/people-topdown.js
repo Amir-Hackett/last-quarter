@@ -156,7 +156,7 @@ export function halfReach(weight) {
 /** What HALF covers as circles [dx, dy, r]: the body (arms out in a dash), and the pile behind. */
 export function halfBoxes(weight, back, dash) {
   const s = SIZE.half;
-  const out = [[0, 0, dash ? s * 1.5 : s * 0.8]];
+  const out = [[0, 0, dash ? s * 1.2 : s * 0.8]];
   const n = pileCount(weight);
   if (n) {
     const far = PILE[n - 1][0];
@@ -235,7 +235,7 @@ export function drawHalf(ctx, x, y, { face = 0, back = face, walk = 0, moving = 
   ctx.rotate(f);
   const plate = () => ell(ctx, 0, 0, s * 0.22, s * 0.36);
   plate();
-  ctx.fillStyle = '#f7f2e8';
+  ctx.fillStyle = BONE;
   ctx.fill();
   ctx.save();
   plate();

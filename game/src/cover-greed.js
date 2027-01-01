@@ -462,7 +462,6 @@ function litShape(ctx, shape, [lx, ly], { paint, rim = '#ffc04a', ink = INK, ink
   ctx.restore();
 }
 
-/** A fold in cloth: a dark crease with the light catching its ridge beside it. */
 function fold(ctx, a, c, b, w = 4) {
   ctx.lineCap = 'round';
   ctx.strokeStyle = 'rgba(6,10,22,0.75)';
@@ -494,7 +493,6 @@ const PILE = [
   [830, 372, 80, 44, 0.45, false], [618, 262, 100, 48, -0.1, true], [760, 252, 90, 46, 0.05, false],
 ];
 
-/** HALF, sprinting for the van under a crushing load; the mask turned to us, the one calm thing. */
 function drawRunner(ctx, t) {
   const bob = Math.sin(t * 9) * 3;
   const toLight = [0.96, -0.28];
@@ -566,7 +564,6 @@ function drawRunner(ctx, t) {
   ctx.ellipse(368, 314 + bob, 72, 92, -0.4, -1.3, 0.5);
   ctx.stroke();
   ctx.restore();
-  // The near shoulder over the back of the hood and the foot of the pile.
   const SHOULDER = [[452, 326], [478, 300], [522, 290], [568, 304], [590, 346], [584, 404], [546, 440], [492, 444], [462, 424], [450, 384]];
   litShape(ctx, (c, dx, dy) => smoothPath(c, SHOULDER, dx, dy + bob * 0.7), toLight, {
     paint: () => { ctx.fillStyle = '#4a5a80'; ctx.fillRect(0, 0, 1280, 720); },
@@ -631,7 +628,6 @@ function drawReachingHand(ctx, x, y, toLight) {
   });
 }
 
-/** Notes leaking from the split bags, trailing back into the light. */
 function drawLeak(ctx, t) {
   for (let i = 0; i < 14; i += 1) {
     const u = (i / 14 + t * 0.12) % 1;

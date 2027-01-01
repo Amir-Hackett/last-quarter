@@ -372,6 +372,7 @@ export function createRenderer(canvas) {
   dc.arc(4.5, 4.5, 1.7, 0, Math.PI * 2);
   dc.fill();
   const grain = ctx.createPattern(dots, 'repeat');
+  const photos = [];
 
   /** The beams, exactly the shapes that catch: hot at the lamp, red only while catching HALF. */
   function drawBeams(run, walls) {
@@ -518,9 +519,13 @@ export function createRenderer(canvas) {
     });
     const p = run.player;
     const reach = halfReach(p.weight);
-    const boxes = halfBoxes(p.weight, p.back ?? p.face, p.dash > 0);
+    // Under the top wall the pile swings sideways.
+    let bk = Math.atan2(Math.sin(p.back ?? p.face), Math.cos(p.back ?? p.face));
+    const to = Math.cos(bk) < 0 ? Math.PI : 0;
+    let boxes;
+    for (let i = 0; (boxes = halfBoxes(p.weight, bk, p.dash > 0)) && i < 12 && p.y + Math.min(...boxes.map(([, y, r]) => y - r)) < 50; i += 1) bk += (to - bk) * 0.3;
     cast.push({ x: p.x, y: p.y, r: reach, boxes, half: true, draw: () => {
-      const opts = { face: p.face, back: p.back ?? p.face, walk: p.walk, moving: p.moving, weight: p.weight, kinds: p.carry.map((cc) => cc.kind), dash: p.dash > 0 ? [p.dx, p.dy] : null, skid: p.skid || 0 };
+      const opts = { face: p.face, back: bk, walk: p.walk, moving: p.moving, weight: p.weight, kinds: p.carry.map((cc) => cc.kind), dash: p.dash > 0 ? [p.dx, p.dy] : null, skid: p.skid || 0 };
       // The dash: three fading copies behind, speed lines along the way it shoots.
       if (p.trail.length > 1) {
         ctx.save();
@@ -545,9 +550,7 @@ export function createRenderer(canvas) {
     return cast;
   }
 
-  /** What the last drawn frame put where on the screen: people's boxes and every placed word (for the tests). */
   let layout = null;
-  /** This frame's beams in screen space (flat [x, y, ...] polygons), for keeping words off them. */
   let cones = [];
   function inside(pts, x, y) {
     let hit = false;
@@ -575,7 +578,7 @@ export function createRenderer(canvas) {
     const w = Math.max(...widths) + (burst ? 34 : 24);
     const h = lines.reduce((s, [, size]) => s + size * 1.12, 0) + (burst ? 24 : 14);
     const spots = [];
-    for (const g of [gap, gap + 60, gap + 140]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + tall + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
+    for (const g of [gap, gap + 60, gap + 140, gap + 220]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + tall + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
     const boxAt = ([cx, cy]) => {
       const x = Math.max(8, Math.min(VIEW.width - 8 - w, cx - w / 2));
       const y = Math.max(PANEL.height + 6, Math.min(VIEW.height - 6 - h, cy - h / 2));
@@ -603,6 +606,7 @@ export function createRenderer(canvas) {
       if (c === 0) break;
     }
     if (sticky) sticky.side = best.side;
+    for (const q of placed) if (overlap(best, q)) best.y = best.y > q.y ? q.y + q.h + 2 : q.y - h - 2;
     placed.push(best);
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
@@ -767,7 +771,7 @@ export function createRenderer(canvas) {
       }
       ctx.stroke();
     }
-    // ALARM and up: red beacons turning along the back wall, their light kept off the floor.
+    // ALARM and up: red beacons turning on the back wall, never over the floor.
     if (run.patrol >= 1.55 && !run.over) {
       ctx.save();
       ctx.beginPath();
@@ -998,13 +1002,20 @@ export function createRenderer(canvas) {
         ctx.fillRect(x - 30, 270, 60, 60);
       }
     }
-    ctx.save();
-    ctx.filter = 'brightness(0)';
-    ctx.globalAlpha = 0.5;
-    drawArrestPhoto(ctx, fx - 50, 452, 1.1, caught);
-    ctx.restore();
-    drawArrestPhoto(ctx, fx, 440, 1.1, caught);
-    for (const [bx, by, rx, rot, leak] of [[86, 560, 74, -0.25, true], [520, 566, 70, 0.3, false], [150, 640, 86, 0.08, false], [470, 644, 90, -0.1, true]]) duffel(ctx, bx, by, rx, rx * 0.5, rot, leak && caught);
+    if (!photos[+caught]) {
+      const c = (photos[+caught] = document.createElement('canvas'));
+      c.width = VIEW.width;
+      c.height = VIEW.height;
+      const x = c.getContext('2d');
+      x.filter = 'brightness(0)';
+      x.globalAlpha = 0.5;
+      drawArrestPhoto(x, fx - 50, 452, 1.1, caught);
+      x.filter = 'none';
+      x.globalAlpha = 1;
+      drawArrestPhoto(x, fx, 440, 1.1, caught);
+      for (const [bx, by, rx, rot, leak] of [[86, 560, 74, -0.25, true], [520, 566, 70, 0.3, false], [150, 640, 86, 0.08, false], [470, 644, 90, -0.1, true]]) duffel(x, bx, by, rx, rx * 0.5, rot, leak && caught);
+    }
+    ctx.drawImage(photos[+caught], 0, 0);
     ctx.restore();
     if (caught) {
       const star = 26 + 60 * pop;

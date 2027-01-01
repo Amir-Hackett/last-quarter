@@ -38,7 +38,6 @@ function signedArea(pts) {
   return a / 2;
 }
 
-/** A tapered ink stroke from a to b through c: thick in the middle, thin at the ends. */
 function taper(ctx, a, c, b, w, color = INK) {
   const nx = -(b[1] - a[1]);
   const ny = b[0] - a[0];
@@ -117,7 +116,6 @@ function inkPart(ctx, part, light) {
   ctx.lineWidth = part.ink ?? 5;
   ctx.lineJoin = 'round';
   ctx.stroke();
-  // The rim light: the edges whose outward normal faces the light, broken every few segments.
   if (!rim) return;
   const ccw = signedArea(pts) < 0;
   ctx.strokeStyle = AMBER;
