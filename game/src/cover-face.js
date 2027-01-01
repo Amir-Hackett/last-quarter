@@ -1,5 +1,5 @@
-// The comic-ink kit the big pictures (title and game over, in cover-lunge.js) are drawn with:
-// smooth inked shapes, rim light, halftone dots, a torch flare, banknotes, heavy lettering.
+// The comic-ink kit the big pictures (title and game over, in cover-night.js) are drawn with:
+// smooth inked shapes, rim light, halftone dots, banknotes, heavy lettering.
 
 const INK = '#0a0705';
 const AMBER = '#ffb52e';
@@ -68,27 +68,6 @@ export function dots(ctx, x0, y0, x1, y1, step, size, color) {
       ctx.arc(x, y, r, 0, Math.PI * 2);
     }
   }
-  ctx.fill();
-}
-
-/** A hot torch flare: a white star in an amber halo. */
-export function flare(ctx, x, y, r) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
-  g.addColorStop(0, 'rgba(255,255,245,1)');
-  g.addColorStop(0.25, 'rgba(255,226,150,0.9)');
-  g.addColorStop(1, 'rgba(255,170,40,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i * Math.PI) / 4 + 0.2;
-    const d = i % 2 ? r * 0.22 : r;
-    ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
-  }
-  ctx.closePath();
   ctx.fill();
 }
 

@@ -68,23 +68,19 @@ function legs(ctx, walk, moving, cloth, boot, spread = 8) {
   }
 }
 
-/** The moon-phase plate, small: black half on our left, white half, two slits with living eyes. */
-function smallPlate(ctx, x, y, rx, ry, phase = 'half') {
+/** HALF's shell, small: black half on our left, bone half, two slits with living eyes. */
+function smallPlate(ctx, x, y, rx, ry) {
   // The shard shell, as on the cover: high cheekbones stepping in to a narrow chin.
   const half = [[0, -1.05], [0.62, -0.88], [0.92, -0.4], [1.02, 0.08], [0.62, 0.34], [0.5, 0.7], [0.16, 1.1], [0, 1.16]];
   const plate = () => poly(ctx, [...half, ...half.slice(1, -1).reverse().map(([a, b]) => [-a, b])].map(([a, b]) => [x + a * rx, y + b * ry]));
   plate();
-  ctx.fillStyle = phase === 'new' ? '#1b1712' : '#fbf5e8';
+  ctx.fillStyle = '#fbf5e8';
   ctx.fill();
   ctx.save();
   plate();
   ctx.clip();
   ctx.fillStyle = '#050303';
-  if (phase === 'half') ctx.fillRect(x - rx * 1.2, y - ry * 1.2, rx * 1.2, ry * 2.4);
-  if (phase === 'crescent') {
-    ell(ctx, x - rx * 0.5, y, rx * 1.05, ry * 1.25);
-    ctx.fill();
-  }
+  ctx.fillRect(x - rx * 1.2, y - ry * 1.2, rx * 1.2, ry * 2.4);
   ctx.restore();
   plate();
   ctx.strokeStyle = INK;
@@ -196,7 +192,7 @@ export function drawHalf(ctx, x, y, h, { fx = 1, walk = 0, moving = false, weigh
   ctx.beginPath();
   ctx.ellipse(fx * 1.5, -50, 16.5, 18.5, 0, Math.PI * 1.1, Math.PI * 1.9);
   ctx.stroke();
-  smallPlate(ctx, fx * 3, -48, 12.5, 15, 'half');
+  smallPlate(ctx, fx * 3, -48, 12.5, 15);
   ctx.restore();
 }
 

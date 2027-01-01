@@ -24,9 +24,8 @@ const JACKET = '#2b2622';
 /** The compositions tried; the cover uses `NIGHT_COMPS.A`. */
 export const NIGHT_COMPS = {
   // The torch raised high at upper right, the beam falling down-left over HALF to the floor.
-  A: { torch: [905, 128], beam: [[0, 700], [0, 720], [1050, 720]], half: [622, 452], tower: 0, grab: 1, guard: [1128, 236], gr: 100, vault: [1120, 300], hr: 96 },
-  // Closer in: the guard bigger and lower, grabbing the bottom bag; HALF bigger, further left.
-  B: { torch: [960, 170], beam: [[0, 560], [0, 720], [1000, 720]], half: [540, 480], tower: 1, grab: 0, guard: [1150, 250], gr: 124, vault: [1130, 330], hr: 104 },
+  A: { torch: [905, 128], beam: [[0, 700], [0, 720], [1050, 720]], half: [622, 452], grab: 1, guard: [1128, 236], gr: 100, vault: [1120, 300], hr: 96 },
+  // (B, closer in with the guard grabbing the bottom bag, is kept in work/s3/masks.)
 };
 
 /** A point on a turned head: head space (x right, y up, z toward us) in units of r. */
@@ -203,17 +202,14 @@ function beamShape(ctx, comp) {
  * mirrored; its two slits (inner and outer ends, thickness); and the cheekbone ridge.
  */
 export const SHELLS = {
-  // Blade: a long shield narrowing to a pointed chin, thin slits raked up and out.
-  blade: { edge: [[0, 0.8], [0.36, 0.76], [0.64, 0.54], [0.78, 0.18], [0.72, -0.12], [0.56, -0.4], [0.38, -0.7], [0.18, -0.94], [0, -1.06]], slit: [[0.1, 0.1], [0.62, 0.32], 0.11], cheek: [[0.2, -0.12], [0.72, 0.0]] },
-  // Visor: a long plate with flat cheek planes and a squared chin, near-level slits.
-  visor: { edge: [[0, 0.82], [0.5, 0.8], [0.7, 0.52], [0.74, 0.02], [0.62, -0.3], [0.52, -0.72], [0.28, -0.96], [0, -0.98]], slit: [[0.1, 0.16], [0.62, 0.24], 0.12], cheek: [[0.16, -0.2], [0.68, -0.24]] },
-  // Shard: faceted, high sharp cheekbones stepping in to a narrow chin, wedge slits.
+  // (The blade and the visor, tried beside it, are kept in work/s3/masks.) Shard: faceted, high sharp cheekbones stepping in to a narrow chin, wedge slits.
   shard: { edge: [[0, 0.86], [0.44, 0.72], [0.72, 0.32], [0.86, -0.02], [0.56, -0.28], [0.46, -0.62], [0.16, -0.98], [0, -1.06]], slit: [[0.08, 0.08], [0.6, 0.34], 0.15], cheek: [[0.18, -0.08], [0.84, -0.02]] },
 };
 
 /** The shell on a turned head: black on the near-left half, bone on the other, one line between. */
-function shell(ctx, H, r, kind) {
+function shell(ctx, H, r, kind, knocked = false) {
   const S = SHELLS[kind];
+  if (knocked) return brokenShell(ctx, H, r, S);
   const R = 1.1;
   const right = S.edge.map(([lo, la]) => H.P(lo, la, R));
   const left = S.edge.slice(1, -1).reverse().map(([lo, la]) => H.P(-lo, la, R));
@@ -295,9 +291,45 @@ function shell(ctx, H, r, kind) {
   }
 }
 
+/**
+ * The shell with its bone half knocked off: the black half still on, a jagged break down the
+ * middle, and behind it, in the shadow of the hood, one small sheepish eye.
+ */
+function brokenShell(ctx, H, r, S) {
+  const R = 1.1;
+  const half = S.edge;
+  const jag = [];
+  for (let i = 0; i <= 8; i += 1) jag.push([i % 2 ? 0.07 : -0.03, -1.0 + i * 0.23]);
+  // The bare half of the face, skin in the hood's shadow.
+  inked(ctx, () => poly(ctx, [...half.map(([lo, la]) => [-lo * 0.92, la * 0.92]), ...jag].map(([lo, la]) => H.P(lo, la, 1.04))), '#9a6a4c', 4);
+  inked(ctx, () => poly(ctx, [...half, ...jag].map(([lo, la]) => H.P(lo, la, R))), '#0f0d0c', 6);
+  const [[ix, iy], [ox, oy], th] = S.slit;
+  const slit = [[ix, iy - th * 0.5], [ox, oy - th * 0.3], [ox, oy + th * 0.3], [ix, iy + th * 0.5]].map(([lo, la]) => H.P(lo, la, R));
+  poly(ctx, slit);
+  ctx.strokeStyle = '#f3ead6';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  // The bare side: the face in the hood's shadow, an eye glancing sideways.
+  const [ex, ey] = H.P(-0.38, 0.16, 1.0);
+  ctx.fillStyle = '#e9e2d0';
+  ctx.beginPath();
+  ctx.ellipse(ex, ey, r * 0.12, r * 0.07, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(ex - r * 0.05, ey + r * 0.01, r * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#6b4a36';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(ex - r * 0.14, ey - r * 0.14);
+  ctx.lineTo(ex + r * 0.12, ey - r * 0.1);
+  ctx.stroke();
+}
+
 /** HALF's head twisted back toward the torch: a hood round the shell. */
-function halfHead(ctx, x, y, r, mask = 'shard') {
-  const H = head(x, y, r, 0.42, -0.22);
+function halfHead(ctx, x, y, r, mask = 'shard', { yaw = 0.42, pitch = -0.22, knocked = false } = {}) {
+  const H = head(x, y, r, yaw, pitch);
   // Hood: the skull grown, a drape falling to the neck behind.
   const hood = () => smooth(ctx, hull([
     ...Array.from({ length: 16 }, (_, i) => H.P((i / 16) * Math.PI * 2, 0.2, 1.22)),
@@ -317,7 +349,7 @@ function halfHead(ctx, x, y, r, mask = 'shard') {
     opening.push(H.P(Math.cos(a) * 1.0, Math.sin(a) * 1.12 - 0.1, 1.02));
   }
   inked(ctx, () => smooth(ctx, opening), '#050403', 0);
-  shell(ctx, H, r, mask);
+  shell(ctx, H, r, mask, knocked);
   return H;
 }
 
@@ -367,8 +399,8 @@ function glove(ctx, x, y, s, a) {
 }
 
 /** The guard's head, three-quarters to our left, shouting down at HALF, cap peak shading the eyes. */
-function guardHead(ctx, x, y, r) {
-  const H = head(x, y, r, -0.55, 0.1);
+function guardHead(ctx, x, y, r, smug = false, pitch = 0.1) {
+  const H = head(x, y, r, -0.55, pitch);
   // Skull and heavy jaw, mouth dropped open.
   const skull = () => smooth(ctx, hull([
     ...Array.from({ length: 20 }, (_, i) => H.P((i / 20) * Math.PI * 2, 0, 1)),
@@ -440,10 +472,22 @@ function guardHead(ctx, x, y, r) {
   // Nose: out from the centre line in the same turn.
   inked(ctx, () => smooth(ctx, [H.P(0.02, 0.14, 1.02), H.Q(-0.02, -0.16, 1.32), H.Q(-0.04, -0.3, 1.24), H.P(0.1, -0.34, 1.06), H.P(0.26, -0.28, 1.02), H.P(0.14, -0.05, 1.03)]), SKIN, 4);
   // The mouth, shouting wide, on the centre line; teeth and tongue.
-  const mouth = [H.P(-0.36, -0.46, 1.02), H.P(0, -0.42, 1.04), H.P(0.36, -0.44, 1.02), H.P(0.3, -0.86, 1.03), H.P(0, -1.0, 1.04), H.P(-0.32, -0.86, 1.03)];
-  inked(ctx, () => smooth(ctx, mouth), '#5a0d0a', 5);
-  inked(ctx, () => smooth(ctx, [H.P(-0.3, -0.5, 1.04), H.P(0.3, -0.48, 1.04), H.P(0.26, -0.58, 1.04), H.P(-0.28, -0.6, 1.04)]), '#fffaf0', 0);
-  inked(ctx, () => smooth(ctx, [H.P(-0.22, -0.86, 1.04), H.P(0.2, -0.86, 1.04), H.P(0.1, -0.74, 1.04), H.P(-0.12, -0.74, 1.04)]), '#e0584a', 0);
+  if (smug) {
+    // Counting the money: a tight smirk pulled up on one side.
+    const s = [H.P(-0.3, -0.58, 1.03), H.P(0, -0.6, 1.04), H.P(0.3, -0.48, 1.03)];
+    ctx.strokeStyle = '#5a1a10';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(s[0][0], s[0][1]);
+    ctx.quadraticCurveTo(s[1][0], s[1][1] + r * 0.06, s[2][0], s[2][1]);
+    ctx.stroke();
+  } else {
+    const mouth = [H.P(-0.36, -0.46, 1.02), H.P(0, -0.42, 1.04), H.P(0.36, -0.44, 1.02), H.P(0.3, -0.86, 1.03), H.P(0, -1.0, 1.04), H.P(-0.32, -0.86, 1.03)];
+    inked(ctx, () => smooth(ctx, mouth), '#5a0d0a', 5);
+    inked(ctx, () => smooth(ctx, [H.P(-0.3, -0.5, 1.04), H.P(0.3, -0.48, 1.04), H.P(0.26, -0.58, 1.04), H.P(-0.28, -0.6, 1.04)]), '#fffaf0', 0);
+    inked(ctx, () => smooth(ctx, [H.P(-0.22, -0.86, 1.04), H.P(0.2, -0.86, 1.04), H.P(0.1, -0.74, 1.04), H.P(-0.12, -0.74, 1.04)]), '#e0584a', 0);
+  }
   // Folds from nose to mouth, and the frown lines.
   ctx.strokeStyle = '#7a3a22';
   ctx.lineWidth = 4;
@@ -617,9 +661,7 @@ export function paintNight(ctx, w, h, comp) {
   guardHead(f, gx, gy, gr);
   f = fig.getContext('2d');
   // HALF and the tower.
-  const tower = comp.tower
-    ? [[120, -70, 120, 70, 0.22], [175, -190, 112, 66, -0.14], [130, -305, 104, 62, 0.2, 1], [190, -415, 98, 58, -0.2], [150, -520, 92, 56, 0.16]]
-    : [[130, -60, 118, 68, 0.22], [196, -176, 110, 66, -0.14], [150, -292, 104, 62, 0.2, 1], [212, -402, 98, 58, -0.22], [168, -506, 92, 56, 0.18]];
+  const tower = [[130, -60, 118, 68, 0.22], [196, -176, 110, 66, -0.14], [150, -292, 104, 62, 0.2], [212, -402, 98, 58, -0.22], [168, -506, 92, 56, 0.18]];
   halfBody(f, hx, hy);
   tower.forEach(([bx, by, rx, ry, rot], i) => cashBag(f, hx + bx, hy + by, rx, ry, rot, i === comp.grab ? 6 : i === 4 ? 3 : 0));
   // The guard's arm, one piece from shoulder to fist, over the tower; the strap pulled tight.
@@ -697,6 +739,138 @@ export function paintNight(ctx, w, h, comp) {
     l.fill();
     ctx.drawImage(c, 0, 0);
   }
+}
+
+/**
+ * The game-over picture, a new joke (not the cover again). Caught: HALF sits on the kerb outside
+ * the bank in cuffs among burst bags, the bone half of the shell knocked off and lying in the
+ * gutter, while the guard stands over them counting the money, a police light flashing. Time up:
+ * HALF on the kerb alone, shell on, among the bags, watching the van's tail-lights go.
+ * `p` is the photo's box on the screen; `pop` flares the police light.
+ */
+export function drawKerbPanel(ctx, p, caught, pop) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(p.x, p.y, p.w, p.h);
+  ctx.clip();
+  ctx.translate(p.x, p.y);
+  ctx.scale(p.w / 560, p.h / 672);
+  // The bank's front at night, the pavement, the kerb, the road.
+  ctx.fillStyle = WALL;
+  ctx.fillRect(0, 0, 560, 340);
+  ctx.strokeStyle = '#0a1228';
+  ctx.lineWidth = 5;
+  for (let y = 40; y < 340; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(560, y);
+    ctx.stroke();
+  }
+  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(40, 60, 150, 170, 6); }, '#0b1430', 6);
+  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(230, 60, 150, 170, 6); }, '#0b1430', 6);
+  letters(ctx, 'BANK', 60, 40, 30, '#c9a24a');
+  ctx.fillStyle = '#56617a';
+  ctx.fillRect(0, 330, 560, 112);
+  ctx.strokeStyle = '#3a4459';
+  ctx.lineWidth = 3;
+  for (let x = -20; x < 560; x += 90) {
+    ctx.beginPath();
+    ctx.moveTo(x, 330);
+    ctx.lineTo(x - 30, 442);
+    ctx.stroke();
+  }
+  inked(ctx, () => { ctx.beginPath(); ctx.rect(-10, 436, 580, 18); }, '#a9b1c0', 5);
+  ctx.fillStyle = '#151b2a';
+  ctx.fillRect(0, 456, 560, 216);
+  ctx.fillStyle = '#d9b64a';
+  for (let x = 20; x < 560; x += 120) ctx.fillRect(x, 600, 70, 10);
+  // The light: police red and blue when caught, the moon when the van has gone.
+  const lamp = (x, y, r, c) => {
+    const g = ctx.createRadialGradient(x, y, 10, x, y, r);
+    g.addColorStop(0, c);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 560, 672);
+  };
+  if (caught) {
+    lamp(40, 20, 420, `rgba(255,40,40,${0.32 + pop * 0.3})`);
+    lamp(540, 60, 380, `rgba(60,110,255,${0.3 + (1 - pop) * 0.2})`);
+  } else {
+    lamp(470, 560, 160, 'rgba(255,40,30,0.45)');
+    lamp(280, 320, 320, 'rgba(200,220,255,0.18)');
+  }
+  if (caught) {
+    // The guard, standing over HALF, counting the notes off a wad, smug.
+    const gx = 410;
+    const gy = 128;
+    const gr = 58;
+    inked(ctx, () => poly(ctx, [[gx - 44, 400], [gx - 6, 400], [gx - 10, 452], [gx - 46, 452]]), COAT_DARK, 5);
+    inked(ctx, () => poly(ctx, [[gx + 10, 400], [gx + 48, 400], [gx + 50, 452], [gx + 14, 452]]), COAT_DARK, 5);
+    guardBody(ctx, gx, gy, gr);
+    guardHead(ctx, gx, gy, gr, true, 0.16);
+    // The wad in one hand, a note flicked off by the other.
+    for (let i = 0; i < 6; i += 1) note(ctx, gx - 40 + i * 5, gy + 190 - i * 2, 46, -0.9 + i * 0.22);
+    fistOnStrap(ctx, gx - 34, gy + 200, 0.6, -Math.PI / 2);
+    fistOnStrap(ctx, gx + 30, gy + 176, 0.55, Math.PI / 2 + 0.6);
+    note(ctx, gx + 4, gy + 150, 40, 0.9);
+  } else {
+    // The van going: two tail-lights down the road.
+    inked(ctx, () => poly(ctx, [[392, 470], [540, 470], [552, 590], [384, 590]]), '#1d2230', 6);
+    inked(ctx, () => poly(ctx, [[404, 484], [528, 484], [532, 540], [402, 540]]), '#05070c', 4);
+    for (const dx of [0, 122]) {
+      ctx.fillStyle = '#ff3b2a';
+      ctx.beginPath();
+      ctx.roundRect(396 + dx, 552, 26, 18, 4);
+      ctx.fill();
+    }
+    // Exhaust puffs: it is going.
+    for (const [x, y, r] of [[360, 592, 14], [330, 600, 20], [292, 606, 26]]) inked(ctx, () => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }, 'rgba(160,170,190,0.5)', 3);
+  }
+  // Bags round the kerb, burst when caught, notes in the gutter.
+  cashBag(ctx, 76, 430, 64, 38, -0.2, caught ? 5 : 0);
+  cashBag(ctx, 470, 470, 60, 36, 0.25, caught ? 4 : 0);
+  if (caught) for (let i = 0; i < 9; i += 1) note(ctx, 40 + i * 58, 500 + ((i * 37) % 50), 36, i * 0.7);
+  // HALF on the kerb: knees up, shins down to the road, wrists cuffed on the knees.
+  const hx = 210;
+  const lt = [-0.5, -0.86, caught ? '#ff6a5a' : '#9fb4ff'];
+  limb(ctx, [hx + 10, 430], [hx + 90, 400], [hx + 104, 500], 30, 20, JACKET, lt);
+  inked(ctx, () => { ctx.beginPath(); ctx.ellipse(hx + 112, 506, 32, 14, 0, 0, Math.PI * 2); }, '#141110', 5);
+  limb(ctx, [hx - 20, 432], [hx + 60, 410], [hx + 60, 510], 30, 20, JACKET, lt);
+  inked(ctx, () => { ctx.beginPath(); ctx.ellipse(hx + 66, 516, 32, 14, 0, 0, Math.PI * 2); }, '#141110', 5);
+  const torso = () => smooth(ctx, [[hx - 60, 290], [hx + 30, 280], [hx + 60, 340], [hx + 40, 440], [hx - 40, 446], [hx - 70, 380]]);
+  inked(ctx, torso, JACKET, 7);
+  rim(ctx, torso, lt[0], lt[1], 9, lt[2]);
+  limb(ctx, [hx - 40, 310], [hx - 10, 380], [hx + 70, 392], 20, 15, JACKET, lt);
+  limb(ctx, [hx + 20, 300], [hx + 60, 360], [hx + 86, 396], 20, 15, JACKET, lt);
+  glove(ctx, hx + 82, 394, 0.7, 0.2);
+  glove(ctx, hx + 100, 398, 0.7, -0.1);
+  if (caught) {
+    // The cuffs: two steel rings and the chain between.
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 9;
+    for (const cx of [hx + 76, hx + 100]) {
+      ctx.beginPath();
+      ctx.ellipse(cx, 392, 11, 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#d9e2ee';
+    ctx.lineWidth = 4;
+    for (const cx of [hx + 76, hx + 100]) {
+      ctx.beginPath();
+      ctx.ellipse(cx, 392, 11, 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // The knocked-off bone half, face up in the gutter.
+    ctx.save();
+    ctx.translate(140, 476);
+    ctx.rotate(1.2);
+    const e = SHELLS.shard.edge.map(([a, b]) => [-a * 64, -b * 56]);
+    inked(ctx, () => poly(ctx, e), '#f3ead6', 6);
+    inked(ctx, () => poly(ctx, [[-6, -6], [-38, -20], [-38, -11], [-6, 3]]), '#050403', 3);
+    ctx.restore();
+  }
+  halfHead(ctx, hx - 10, 236, 62, 'shard', caught ? { yaw: -0.3, pitch: 0.3, knocked: true } : { yaw: 0.55, pitch: 0.05 });
+  ctx.restore();
 }
 
 const stills = new Map();

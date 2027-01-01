@@ -84,8 +84,10 @@ export function lateMoment(r) {
     for (let j = i + 1; j < beams.length; j += 1) if (conesTouch(beams[i], beams[j])) touching += 1;
   }
   if (touching > 0) return false;
-  // One beam about to catch HALF: its edge within 30 to 80 px of the ring, not yet on it.
   const reach = rattleRadius(p.weight);
+  // A grab that says UNDER THE BEAM shows it: a beam's edge on HALF's ring, not yet on HALF.
+  if (burst.tone === 'risk') return beams.some((c) => !inPolygon(c, p.x, p.y) && edgeDistance(c, p.x, p.y) < reach + 4);
+  // Otherwise one beam about to catch HALF: its edge within 30 to 80 px of the ring, not yet on it.
   if (beams.some((c) => inPolygon(c, p.x, p.y) || edgeDistance(c, p.x, p.y) < reach + 30)) return false;
   return beams.some((c) => edgeDistance(c, p.x, p.y) < reach + 80);
 }

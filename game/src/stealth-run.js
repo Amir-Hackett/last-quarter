@@ -44,10 +44,16 @@ export const UNDER_THE_BEAM = { reach: 52, multiplier: 2 };
 // With the whole floor in view the player sees every beam coming, so a beam that catches them
 // now takes 0.6-1.3 s to fill (was 0.2-0.5 s, shorter than a person's reaction): time to see the
 // meter climb and break away.
-export const SUSPICION = { fill: 1.0, drain: 1.3, closeCall: 0.3 };
+export const SUSPICION = { fill: 1.0, drain: 1.3, closeCall: 0.3, response: 1.35 };
 // The response is called at 45 s: the last quarter of the minute is the full response, and the
 // call itself is a hard jump in the patrol speed so the last quarter is the tensest.
 const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 45, response: 0.6 };
+/**
+ * No corner stays safe: when HALF keeps within `radius` of one spot for `warn` seconds (the van
+ * aside), the nearest guard is told, a warning goes up over HALF, and that guard walks over to
+ * look (a ? over the cap), sweeping the spot until `look` seconds have passed.
+ */
+export const LOITER = { radius: 80, warn: { QUIET: 10, SUSPICIOUS: 8, ALARM: 6, 'FULL RESPONSE': 3.5 }, look: 7, reach: 110 };
 // A calm floor: at most six pieces out at once (three cash, one duffel, two gold bags once the
 // vault opens; was up to ten). Taken loot comes back sooner, so the haul stays in its old range.
 const CASH_ON_FLOOR = 3;
@@ -109,6 +115,8 @@ export function createRun(seed) {
     stage: 'QUIET',
     stageReached: 'QUIET',
     player: { x: PLAYER_START.x, y: PLAYER_START.y, facing: 0, walk: 0, moving: false, carry: [], weight: 0, suspicion: 0, peak: 0, seenBy: -1 },
+    loiter: { x: PLAYER_START.x, y: PLAYER_START.y, t: 0 },
+    visits: 0,
     guards: [],
     loot: [],
     respawns: [],
@@ -189,7 +197,39 @@ function nearBeam(run, x, y, pr, walls) {
   return run.guards.some((g) => canSee(g) && coneSees(torchOf(g), coneRange(run.patrol, g.kind), x, y, pr, walls));
 }
 
-function moveGuards(run, dt) {
+/** HALF standing too long in one spot sends the nearest guard to look (see LOITER). */
+function watchLoiter(run, dt) {
+  const p = run.player;
+  const L = run.loiter;
+  // The van is a refuge until the full response; after that, nowhere is.
+  const refuge = run.stage !== 'FULL RESPONSE' && Math.hypot(p.x - VAN.x, p.y - VAN.y) < VAN.r + 40;
+  if (Math.hypot(p.x - L.x, p.y - L.y) > LOITER.radius || refuge) {
+    L.x = p.x;
+    L.y = p.y;
+    L.t = 0;
+    return;
+  }
+  L.t += dt;
+  // The guards grow less patient as the patrol stage climbs.
+  if (L.t < LOITER.warn[run.stage] || run.guards.some((g) => g.visit)) return;
+  let pick = null;
+  let best = Infinity;
+  for (const g of run.guards) {
+    if (!canSee(g) || g.kind === 'camera') continue;
+    const d = Math.hypot(g.x - L.x, g.y - L.y);
+    if (d < best) {
+      best = d;
+      pick = g;
+    }
+  }
+  if (!pick) return;
+  pick.visit = { x: L.x, y: L.y, until: run.time + LOITER.look };
+  L.t = 0;
+  run.visits += 1;
+  popup(run, p.x, p.y - 40, `${pick.name} IS COMING|YOU STOOD TOO LONG`, 'close');
+}
+
+function moveGuards(run, dt, walls) {
   const speedUp = run.patrol;
   run.guards.forEach((w, i) => {
     const def = GUARDS[i];
@@ -205,31 +245,56 @@ function moveGuards(run, dt) {
       w.heading = w.look;
       return;
     }
-    w.step += dt * def.speed * speedUp * 0.06;
-    const goal = def.route[w.target];
+    if (w.visit && run.time >= w.visit.until) {
+      // Back to the beat by its nearest point.
+      w.visit = null;
+      let near = Infinity;
+      def.route.forEach((q, k) => {
+        const e = Math.hypot(q.x - w.x, q.y - w.y);
+        if (e < near) {
+          near = e;
+          w.target = k;
+        }
+      });
+    }
+    const goal = w.visit || def.route[w.target];
     const dx = goal.x - w.x;
     const dy = goal.y - w.y;
     const d = Math.hypot(dx, dy);
+    if (w.visit && d <= LOITER.reach) {
+      // There: stand and sweep the torch across the spot.
+      w.heading = Math.atan2(dy, dx);
+      w.phase += def.rate * speedUp * dt;
+      w.look = w.heading + 0.5 * Math.sin(w.phase * 1.6);
+      return;
+    }
+    w.step += dt * def.speed * speedUp * 0.06;
     const stepLen = def.speed * speedUp * dt;
     // Keep a body's width between guards: a step that would close on a guard earlier in the
     // list waits (the torch keeps sweeping). The first guard never waits, so none wait forever.
     const nx = w.x + (dx / (d || 1)) * Math.min(d, stepLen);
     const ny = w.y + (dy / (d || 1)) * Math.min(d, stepLen);
     const apart = (o, x, y) => ((o.x - x) / GUARD_GAP.x) ** 2 + ((o.y - y) / GUARD_GAP.y) ** 2;
-    const blocked = run.guards.some((o, j) => j < i && o.active && o.kind !== 'camera' && apart(o, nx, ny) < 1 && apart(o, nx, ny) < apart(o, w.x, w.y));
+    // Off the beat a guard yields to every other guard, and all of them yield to one standing to
+    // look (a stand-off lasts no longer than the look).
+    const blocked = run.guards.some((o, j) => j !== i && (j < i || w.offBeat || o.visit) && o.active && o.kind !== 'camera' && apart(o, nx, ny) < 1 && apart(o, nx, ny) < apart(o, w.x, w.y));
     if (blocked) {
       w.phase += def.rate * speedUp * dt;
       w.look = w.heading + def.amp * Math.sin(w.phase);
       return;
     }
-    if (d <= stepLen) {
+    if (d <= stepLen && !w.visit) {
       w.x = goal.x;
       w.y = goal.y;
       w.target = (w.target + 1) % def.route.length;
+      w.offBeat = false;
     } else {
       w.x += (dx / d) * stepLen;
       w.y += (dy / d) * stepLen;
     }
+    // Off the beat (going to look, or walking back to it), a guard slides along walls.
+    if (w.visit) w.offBeat = true;
+    if (w.offBeat) pushOut(w, 26, walls);
     const want = Math.atan2(dy, dx);
     let turn = want - w.heading;
     while (turn > Math.PI) turn -= 2 * Math.PI;
@@ -324,7 +389,8 @@ function runDrill(run, dt, events) {
       d.kick += dt;
       events.value |= EV_KICK;
     } else d.kick = Math.max(0, d.kick - dt);
-    if (d.kick >= DRILL.kickSeconds || d.stuck >= DRILL.selfRestart) {
+    // A second, late jam clears itself quicker: one jam is tension, two long ones are a chore.
+    if (d.kick >= DRILL.kickSeconds || d.stuck >= (d.jamCount > 1 ? DRILL.lateRestart : DRILL.selfRestart)) {
       if (d.kick >= DRILL.kickSeconds) run.kicks += 1;
       d.jammed = false;
       d.kick = 0;
@@ -390,7 +456,8 @@ function watchForHalf(run, dt, events, walls) {
   if (seenBy >= 0) {
     if (!wasSeen) events.value |= EV_SPOTTED;
     const near = 1 - Math.min(1, closest / range);
-    p.suspicion += dt * SUSPICION.fill * (0.75 + near);
+    // Once the response is called (45 s) the guards are sharper: the meter fills faster.
+    p.suspicion += dt * SUSPICION.fill * (0.75 + near) * (run.responseCalled ? SUSPICION.response : 1);
     p.peak = Math.max(p.peak, p.suspicion);
     if (p.suspicion >= 1) {
       p.suspicion = 1;
@@ -439,8 +506,9 @@ export function stepRun(run, dx, dy, dt = STEP) {
     events.value |= EV_STAGE;
   }
   const walls = wallsOf(run);
-  moveGuards(run, dt);
+  moveGuards(run, dt, walls);
   movePlayer(run, dx, dy, dt, walls);
+  watchLoiter(run, dt);
   snatchLoot(run, events, walls);
   runDrill(run, dt, events);
   bankHaul(run, events);
@@ -478,12 +546,12 @@ export function carrying(run) {
 
 /** The rank a banked haul earns on the game-over screen. */
 export function rankFor(banked) {
-  if (banked >= 8000) return 'FULL MOON';
-  if (banked >= 5500) return 'VAULT BREAKER';
-  if (banked >= 3500) return 'SAFE HANDS';
-  if (banked >= 1800) return 'BAG RUNNER';
+  if (banked >= 8000) return 'MASTER THIEF';
+  if (banked >= 5500) return 'VAULT CRACKER';
+  if (banked >= 3500) return 'PROFESSIONAL';
+  if (banked >= 1800) return 'SMASH AND GRAB';
   if (banked > 0) return 'PICKPOCKET';
-  return 'EMPTY VAN';
+  return 'EMPTY-HANDED';
 }
 
 export { CONE, wallBlocks };
