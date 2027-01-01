@@ -782,7 +782,8 @@ export function createRenderer(canvas) {
       return m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
     });
     const held = caught ? `HELD BY ${run.caughtBy}` : 'THE VAN LEFT';
-    const tally = `0:${String(Math.min(59, Math.floor(run.time))).padStart(2, '0')}  ·  ${money(run.banked)} IN THE VAN`;
+    const secs = Math.floor(run.time);
+    const tally = `${secs >= 60 ? '1:00' : `0:${String(secs).padStart(2, '0')}`}  ·  ${money(run.banked)} IN THE VAN`;
     outlinedText(ctx, held, fx, 626, across(held, 30), caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
     outlinedText(ctx, tally, fx, 664, across(tally, 24), PAPER, { align: 'center', width: 0.1 });
     // The headline.
