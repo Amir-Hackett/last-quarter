@@ -5,9 +5,9 @@ const AMBER = '#ffb52e';
 export const CASH = '#3fd07e';
 const BONE = '#f4ecd8';
 const JACKET = '#231b16';
-const COAT = '#1c2848';
+const COAT = '#141e3a';
 /** Sizes, world px: HALF's shoulders 1.28 x 80 across (about 100), a guard's about 90. */
-export const SIZE = { half: 80, guard: 96, crew: 60 };
+export const SIZE = { half: 80, guard: 104, crew: 60 };
 const SUIT = '#9db4dc';
 const HOOD = '#5d77a6';
 

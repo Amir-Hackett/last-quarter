@@ -101,7 +101,7 @@ function furniture(ctx, lit) {
   ctx.quadraticCurveTo(490, 236, 540, 222);
   soft(4);
   for (const x of [340, 440, 540]) disc(x, 222, 7, BRASS);
-  ctx.fillStyle = L('#6a3a3a');
+  ctx.fillStyle = L('#c09088');
   ctx.fillRect(420, 500, 170, 130);
   box(326, 470, 20, 120, '#4a3424');
   box(730, 200, 110, 54, '#5a3a22');
@@ -624,7 +624,8 @@ export function createRenderer(canvas) {
     // HALF's ring: how far out a beam catches (growing with every bag), filling red with the meter.
     const gr = rattleRadius(p.weight);
     const glow = ctx.createRadialGradient(p.x, p.y, gr * 0.6, p.x, p.y, gr + 90);
-    glow.addColorStop(0, 'rgba(255,255,248,0.92)');
+    glow.addColorStop(0, 'rgba(255,255,248,0.95)');
+    glow.addColorStop(0.6, 'rgba(255,255,248,0.8)');
     glow.addColorStop(1, 'rgba(255,255,240,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();

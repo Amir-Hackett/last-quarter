@@ -28,12 +28,14 @@ function inPolygon(pts, x, y) {
   return inside;
 }
 
-/** ALARM on, HALF walking under a tall pile, a beam on the bags (not on HALF), three beams out. */
+/** FULL RESPONSE, guards apart, HALF walking under a tall pile, a beam on the bags (not on HALF), three beams out. */
 export function openMoment(r) {
   const p = r.player;
-  if (r.over || r.flash > 0.05 || r.patrol < 1.55 || p.dash > 0 || pileCount(p.weight) < 4 || !p.moving) return false;
+  if (r.over || r.flash > 0.05 || r.stage !== 'FULL RESPONSE' || p.dash > 0 || pileCount(p.weight) < 4 || !p.moving) return false;
   const walls = wallsOf(r);
-  const cones = r.guards.filter((w) => w.active && w.arrive >= 1).map((w) => conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18));
+  const on = r.guards.filter((w) => w.active && w.arrive >= 1);
+  if (on.some((a) => on.some((b) => a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 130))) return false;
+  const cones = on.map((w) => conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18));
   const b = p.back ?? p.face;
   const d = halfReach(p.weight) * 0.75;
   return cones.length >= 3 && !cones.some((c) => inPolygon(c, p.x, p.y)) && cones.some((c) => inPolygon(c, p.x - Math.cos(b) * d, p.y - Math.sin(b) * d));

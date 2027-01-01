@@ -46,9 +46,9 @@ export function drawCamera(ctx, x, y, look, s, t) {
 /** The getaway van from above, back doors open toward the hall, NEW at the wheel. */
 export function drawVan(ctx, x, y, w, h, t, opts = {}) {
   const { hurry = false } = opts;
-  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x, y, w, h, 18); }, '#2c2f36', 6, 4);
+  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x, y, w, h, 18); }, '#8a929e', 6, 4);
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x + w * 0.04, y + h * 0.1, w * 0.26, h * 0.8, 12); }, '#566070', 4);
-  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x + w * 0.36, y + h * 0.12, w * 0.6, h * 0.76, 8); }, '#191b20', 4);
+  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x + w * 0.36, y + h * 0.12, w * 0.6, h * 0.76, 8); }, '#a4acb8', 4);
   ctx.strokeStyle = 'rgba(255,241,214,0.18)';
   ctx.lineWidth = 3;
   for (let i = 1; i < 5; i += 1) {
