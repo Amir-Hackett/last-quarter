@@ -684,11 +684,27 @@ function drawLettering(ctx) {
 }
 
 export function drawGreedTitle(ctx, w, h, t) {
+  const glow = (x, y, r, c0, c1, op = 'source-over') => {
+    const g = ctx.createRadialGradient(x, y, r[0], x, y, r[1]);
+    g.addColorStop(0, c0);
+    g.addColorStop(1, c1);
+    ctx.globalCompositeOperation = op;
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+  };
+  ctx.save();
+  ctx.translate(600, 560);
+  ctx.scale(1.1, 1.1);
+  ctx.translate(-600, -560);
   drawBay(ctx, w, h);
   drawExit(ctx, t);
   drawGuard(ctx, t);
   drawLeak(ctx, t);
   drawRunner(ctx, t);
+  glow(760, 300, [20, 240], 'rgba(255,150,40,0.22)', 'rgba(255,150,40,0)', 'lighter');
+  ctx.restore();
+  glow(640, 380, [320, 900], 'rgba(0,0,8,0)', 'rgba(0,0,8,0.6)');
   drawLettering(ctx);
   ctx.fillStyle = 'rgba(8,12,22,0.9)';
   ctx.fillRect(16, 604, 330, 110);

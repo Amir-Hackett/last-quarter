@@ -1,5 +1,4 @@
-// One 60-second job as data and rules (no drawing): move, dash, snatch, kick the drill, bank at
-// the van. Cones catch; guards go to noises and chase; the run ends at 60 s or when caught.
+// One 60-second job as data and rules (no drawing).
 import { CONE, coneRange, coneSees, torchOf, wallBlocks } from './guard-cones.js';
 import { DRILL, FIELD, GRILLES, GUARDS, LOOT_SPOTS, PLAYER_START, VAN, WALKABLE, WALLS, nextWaypoint, roomAt } from './bank-floor.js';
 import { nextRandom, seedRandom } from './rng.js';
@@ -7,8 +6,7 @@ import { nextRandom, seedRandom } from './rng.js';
 export const RUN_SECONDS = 60;
 export const STEP = 1 / 60;
 
-// PATROL xN.NN multiplies every guard's pace; it climbs with time and alarm bumps, and each named
-// stage adds a guard.
+// PATROL xN.NN multiplies every guard's pace.
 export const PATROL_CLIMB_PER_SECOND = 0.016;
 export const PATROL_STAGES = [
   { name: 'QUIET', from: 0 },
@@ -34,7 +32,7 @@ export const LOOT = {
   gold: { value: 1700, weight: 3.5, back: 7 },
 };
 // radius: HALF's body for walls, hits and grabs. Empty-handed HALF is quick; loaded, slow.
-export const PLAYER = { radius: 31, speed: 300, slowPerWeight: 0.085, minSpeedShare: 0.38, rattlePerWeight: 5 };
+export const PLAYER = { radius: 27, speed: 300, slowPerWeight: 0.085, minSpeedShare: 0.38, rattlePerWeight: 5 };
 // The dash: `dist` px in `time` s, uncatchable; loaded it throws the top bag `throw` px back.
 export const DASH = { dist: 170, time: 0.16, rest: 1.1, loadedRest: 0.3, throw: 90 };
 /** Who hears a noise: guards within `hear` px (from ALARM, the two nearest, anywhere, running). */
@@ -42,9 +40,7 @@ export const NOISE = { hear: 330, look: 4, run: 1.7 };
 /** A guard who sees HALF starts back for `startle` s, then runs at them at `chase` x their walk. */
 export const CHASE = { startle: 0.3, chase: 1.45 };
 export const UNDER_THE_BEAM = { reach: 52, multiplier: 2 };
-// A beam takes most of a second to fill the meter: time to see it climb and break away.
 export const SUSPICION = { fill: 0.8, drain: 1.3, closeCall: 0.3, response: 1.35 };
-// The response is called at 45 s, a hard jump in patrol speed.
 const ALARM = { jam: 0.04, vault: 0.15, closeCall: 0.035, responseAt: 45, response: 0.6 };
 // No corner stays safe: HALF within `radius` of one spot for `warn` s sends the nearest guard.
 export const LOITER = { radius: 80, warn: { QUIET: 10, SUSPICIOUS: 8, ALARM: 6, 'FULL RESPONSE': 3.5 }, look: 7, reach: 110 };
