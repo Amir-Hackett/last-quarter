@@ -24,7 +24,7 @@ const JACKET = '#2b2622';
 /** The compositions tried; the cover uses `NIGHT_COMPS.A`. */
 export const NIGHT_COMPS = {
   // The torch raised high at upper right, the beam falling down-left over HALF to the floor.
-  A: { torch: [905, 128], beam: [[0, 700], [0, 720], [1050, 720]], half: [622, 452], tower: 0, grab: 1, guard: [1128, 236], gr: 100, vault: [1120, 300], hr: 88 },
+  A: { torch: [905, 128], beam: [[0, 700], [0, 720], [1050, 720]], half: [622, 452], tower: 0, grab: 1, guard: [1128, 236], gr: 100, vault: [1120, 300], hr: 96 },
   // Closer in: the guard bigger and lower, grabbing the bottom bag; HALF bigger, further left.
   B: { torch: [960, 170], beam: [[0, 560], [0, 720], [1000, 720]], half: [540, 480], tower: 1, grab: 0, guard: [1150, 250], gr: 124, vault: [1130, 330], hr: 104 },
 };
@@ -198,9 +198,106 @@ function beamShape(ctx, comp) {
   poly(ctx, [[tx, ty], ...comp.beam]);
 }
 
-/** HALF's head: a hood round a turned face, the split mask on the face with huge eyes. */
-function halfHead(ctx, x, y, r, look) {
-  const H = head(x, y, r, -0.16, 0.08);
+/**
+ * HALF's masks, each a hard carved shell: the outline of its right half as (lon, lat) on the head,
+ * mirrored; its two slits (inner and outer ends, thickness); and the cheekbone ridge.
+ */
+export const SHELLS = {
+  // Blade: a long shield narrowing to a pointed chin, thin slits raked up and out.
+  blade: { edge: [[0, 0.8], [0.36, 0.76], [0.64, 0.54], [0.78, 0.18], [0.72, -0.12], [0.56, -0.4], [0.38, -0.7], [0.18, -0.94], [0, -1.06]], slit: [[0.1, 0.1], [0.62, 0.32], 0.11], cheek: [[0.2, -0.12], [0.72, 0.0]] },
+  // Visor: a long plate with flat cheek planes and a squared chin, near-level slits.
+  visor: { edge: [[0, 0.82], [0.5, 0.8], [0.7, 0.52], [0.74, 0.02], [0.62, -0.3], [0.52, -0.72], [0.28, -0.96], [0, -0.98]], slit: [[0.1, 0.16], [0.62, 0.24], 0.12], cheek: [[0.16, -0.2], [0.68, -0.24]] },
+  // Shard: faceted, high sharp cheekbones stepping in to a narrow chin, wedge slits.
+  shard: { edge: [[0, 0.86], [0.44, 0.72], [0.72, 0.32], [0.86, -0.02], [0.56, -0.28], [0.46, -0.62], [0.16, -0.98], [0, -1.06]], slit: [[0.08, 0.08], [0.6, 0.34], 0.15], cheek: [[0.18, -0.08], [0.84, -0.02]] },
+};
+
+/** The shell on a turned head: black on the near-left half, bone on the other, one line between. */
+function shell(ctx, H, r, kind) {
+  const S = SHELLS[kind];
+  const R = 1.1;
+  const right = S.edge.map(([lo, la]) => H.P(lo, la, R));
+  const left = S.edge.slice(1, -1).reverse().map(([lo, la]) => H.P(-lo, la, R));
+  const outline = [...right, ...left];
+  const plate = () => poly(ctx, outline);
+  ctx.save();
+  plate();
+  ctx.clip();
+  ctx.fillStyle = '#0f0d0c';
+  ctx.fillRect(H.cx - r * 2, H.cy - r * 2, r * 4, r * 4);
+  // The black half, bounded by the centre line.
+  const line = [];
+  for (let i = 0; i <= 10; i += 1) line.push(H.P(0, 0.9 - i * 0.2, R));
+  ctx.beginPath();
+  ctx.moveTo(line[0][0], line[0][1]);
+  for (const p of line) ctx.lineTo(p[0], p[1]);
+  ctx.lineTo(H.cx - r * 2, H.cy + r * 2);
+  ctx.lineTo(H.cx - r * 2, H.cy - r * 2);
+  ctx.closePath();
+  ctx.fillStyle = '#f3ead6';
+  ctx.fill();
+  // Under the cheekbones the planes turn away: halftone on the bone, a dull sheen on the black.
+  const below = (sgn) => {
+    const [a, b] = S.cheek;
+    const pts = [H.P(sgn * a[0], a[1], R), H.P(sgn * b[0], b[1], R), H.P(sgn * 0.9, -1.2, R), H.P(0, -1.2, R)];
+    poly(ctx, pts);
+  };
+  ctx.save();
+  below(-1);
+  ctx.clip();
+  dots(ctx, H.cx - r * 1.5, H.cy - r, H.cx + r * 1.5, H.cy + r * 1.5, 6, () => 2.4, 'rgba(110,80,50,0.6)');
+  ctx.restore();
+  // A hard streak of torchlight along the black cheekbone.
+  const [a, b] = S.cheek;
+  const c0 = H.P(a[0], a[1] + 0.04, R);
+  const c1 = H.P(b[0], b[1] + 0.04, R);
+  ctx.strokeStyle = 'rgba(255,190,70,0.85)';
+  ctx.lineWidth = r * 0.06;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(c0[0], c0[1]);
+  ctx.lineTo(c1[0], c1[1]);
+  ctx.stroke();
+  ctx.restore();
+  // The clean line between the halves.
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  line.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+  ctx.stroke();
+  plate();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = AMBER;
+  ctx.stroke();
+  // Two narrow slits, raked; small real eyes inside, looking back at the light (up and right).
+  const [[ix, iy], [ox, oy], th] = S.slit;
+  for (const sgn of [-1, 1]) {
+    const pts = [H.P(sgn * ix, iy - th * 0.5, R), H.P(sgn * ox, oy - th * 0.3, R), H.P(sgn * ox, oy + th * 0.3, R), H.P(sgn * ix, iy + th * 0.5, R)];
+    inked(ctx, () => poly(ctx, pts), '#050403', 3);
+    if (sgn > 0) {
+      poly(ctx, pts);
+      ctx.strokeStyle = '#f3ead6';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    const m = H.P(sgn * (ix * 0.35 + ox * 0.65), iy * 0.35 + oy * 0.65, R);
+    ctx.fillStyle = '#e9e2d0';
+    ctx.beginPath();
+    ctx.ellipse(m[0] + r * 0.02, m[1] - r * 0.005, r * 0.075, r * 0.035, Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(m[0] + r * 0.06, m[1] - r * 0.01, r * 0.03, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** HALF's head twisted back toward the torch: a hood round the shell. */
+function halfHead(ctx, x, y, r, mask = 'shard') {
+  const H = head(x, y, r, 0.42, -0.22);
   // Hood: the skull grown, a drape falling to the neck behind.
   const hood = () => smooth(ctx, hull([
     ...Array.from({ length: 16 }, (_, i) => H.P((i / 16) * Math.PI * 2, 0.2, 1.22)),
@@ -213,128 +310,14 @@ function halfHead(ctx, x, y, r, look) {
   dots(ctx, x - r * 1.6, y - r * 1.6, x + r * 1.6, y + r * 1.6, 7, (px, py) => Math.max(0, ((px - x) / r) * 1.6 + 0.5), 'rgba(0,0,0,0.6)');
   ctx.restore();
   rim(ctx, hood, -0.6, -0.8, 10, SUN);
-  // The face opening, dark.
+  // The face opening, dark, long like the shell.
   const opening = [];
   for (let i = 0; i <= 20; i += 1) {
     const a = (i / 20) * Math.PI * 2;
-    opening.push(H.P(Math.cos(a) * 1.18, Math.sin(a) * 1.05 - 0.05, 1.02));
+    opening.push(H.P(Math.cos(a) * 1.0, Math.sin(a) * 1.12 - 0.1, 1.02));
   }
   inked(ctx, () => smooth(ctx, opening), '#050403', 0);
-  // The mask plate, split down the centre line.
-  const edge = [];
-  for (let i = 0; i < 24; i += 1) {
-    const a = (i / 24) * Math.PI * 2;
-    edge.push(H.P(Math.cos(a) * 1.02, Math.sin(a) * 0.92 - 0.08, 1.08));
-  }
-  const plate = () => smooth(ctx, edge);
-  ctx.save();
-  plate();
-  ctx.clip();
-  ctx.fillStyle = '#fbf6ea';
-  ctx.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
-  // Black half: everything on the far side of the centre line.
-  const line = [];
-  for (let i = 0; i <= 12; i += 1) line.push(H.P(0.04, 1.0 - (i / 12) * 2.0, 1.1));
-  ctx.beginPath();
-  ctx.moveTo(line[0][0], line[0][1]);
-  for (const p of line) ctx.lineTo(p[0], p[1]);
-  ctx.lineTo(x - r * 2, y + r * 2);
-  ctx.lineTo(x - r * 2, y - r * 2);
-  ctx.closePath();
-  ctx.fillStyle = '#121010';
-  ctx.fill();
-  // Shade on the white half's far rim.
-  dots(ctx, x - r, y - r * 1.2, x + r * 1.2, y + r * 1.2, 6, (px, py) => Math.max(0, ((py - y) / r) * 2.2 - 0.6), 'rgba(120,90,60,0.55)');
-  ctx.restore();
-  plate();
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = INK;
-  ctx.stroke();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = AMBER;
-  ctx.stroke();
-  // Eyes: huge holes, whites, pupils jammed toward the light.
-  for (const [lon, side] of [[-0.44, 0], [0.42, 1]]) {
-    const [ex, ey] = H.P(lon, 0.14, 1.08);
-    const k = Math.cos(lon - 0.16);
-    const rx = r * 0.33 * (0.55 + 0.45 * k);
-    const ry = r * 0.4;
-    ctx.save();
-    ctx.translate(ex, ey);
-    ctx.rotate(side ? 0.12 : -0.1);
-    inked(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); }, '#ffffff', 5);
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(rx * 0.5 * look, -ry * 0.3, r * 0.11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath();
-    ctx.arc(rx * 0.5 * look - r * 0.04, -ry * 0.36, r * 0.035, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-  // Brows painted on the mask: the black half raised in terror, the white half cocked and pleased.
-  const brow = (pts, color) => {
-    ctx.strokeStyle = color;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = r * 0.12;
-    ctx.beginPath();
-    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-    ctx.stroke();
-  };
-  brow([H.P(-0.78, 0.46, 1.08), H.P(-0.5, 0.62, 1.08), H.P(-0.16, 0.72, 1.08)], '#f4efe4');
-  brow([H.P(0.16, 0.56, 1.08), H.P(0.44, 0.66, 1.08), H.P(0.78, 0.5, 1.08)], INK);
-  // The mouth across the centre line: a grin on the white half, a wobbling howl on the black.
-  const m = (lon, lat) => H.P(lon, lat, 1.1);
-  ctx.save();
-  plate();
-  ctx.clip();
-  const mouth = () => smooth(ctx, [m(-0.56, -0.7), m(-0.3, -0.46), m(0, -0.44), m(0.3, -0.38), m(0.62, -0.26), m(0.5, -0.46), m(0.2, -0.62), m(0, -0.7), m(-0.3, -0.86)]);
-  inked(ctx, mouth, '#7a1410', 4);
-  mouth();
-  ctx.strokeStyle = '#f4efe4';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  // Teeth along the grin.
-  ctx.fillStyle = '#fffaf0';
-  ctx.beginPath();
-  const t0 = m(0.02, -0.45);
-  const t1 = m(0.3, -0.4);
-  const t2 = m(0.55, -0.3);
-  const t3 = m(0.45, -0.42);
-  const t4 = m(0.2, -0.53);
-  ctx.moveTo(t0[0], t0[1]);
-  ctx.lineTo(t1[0], t1[1]);
-  ctx.lineTo(t2[0], t2[1]);
-  ctx.lineTo(t3[0], t3[1]);
-  ctx.lineTo(t4[0], t4[1]);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2;
-  for (const lon of [0.14, 0.28, 0.42]) {
-    const a = m(lon, -0.36);
-    const b = m(lon, -0.5);
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
-    ctx.stroke();
-  }
-  // The black half's bottom lip trembles.
-  ctx.strokeStyle = '#f4efe4';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  for (let i = 0; i <= 6; i += 1) {
-    const p = m(-0.5 + i * 0.08, -0.7 - (i % 2) * 0.05 - i * 0.012);
-    if (i) ctx.lineTo(p[0], p[1]);
-    else ctx.moveTo(p[0], p[1]);
-  }
-  ctx.stroke();
-  ctx.restore();
-  // Sweat flying off the black half.
-  for (const [dx, dy, s] of [[-1.5, -0.6, 1], [-1.7, -0.1, 0.8], [-1.3, -1.1, 0.7]]) {
-    inked(ctx, () => smooth(ctx, [[x + dx * r, y + dy * r - 14 * s], [x + dx * r + 7 * s, y + dy * r], [x + dx * r, y + dy * r + 7 * s], [x + dx * r - 7 * s, y + dy * r]]), '#bfe8ff', 3);
-  }
+  shell(ctx, H, r, mask);
   return H;
 }
 
@@ -661,7 +644,7 @@ export function paintNight(ctx, w, h, comp) {
   inked(f, () => { f.beginPath(); f.ellipse(grip[0] + 48, grip[1] + 4, 16, 30, -0.4, 0, Math.PI * 2); }, '#c9d4ea', 5);
   fistOnStrap(f, grip[0] + 20, grip[1], 1.3, Math.PI + 0.3);
   pour(f, strapFrom[0] - 20, strapFrom[1] + 40, 9);
-  halfHead(f, hx - 40, hy - 24, comp.hr, 1);
+  halfHead(f, hx - 40, hy - 30, comp.hr, comp.mask);
   // Light and shadow. The beam is the biggest shape: solid amber on floor and wall.
   ctx.save();
   beamShape(ctx, comp);

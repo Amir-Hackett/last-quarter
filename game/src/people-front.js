@@ -70,14 +70,9 @@ function legs(ctx, walk, moving, cloth, boot, spread = 8) {
 
 /** The moon-phase plate, small: black half on our left, white half, two slits with living eyes. */
 function smallPlate(ctx, x, y, rx, ry, phase = 'half') {
-  const plate = () => {
-    ctx.beginPath();
-    ctx.moveTo(x, y - ry);
-    ctx.bezierCurveTo(x + rx * 1.05, y - ry, x + rx * 1.05, y + ry * 0.45, x + rx * 0.3, y + ry * 0.95);
-    ctx.quadraticCurveTo(x, y + ry * 1.08, x - rx * 0.3, y + ry * 0.95);
-    ctx.bezierCurveTo(x - rx * 1.05, y + ry * 0.45, x - rx * 1.05, y - ry, x, y - ry);
-    ctx.closePath();
-  };
+  // The shard shell, as on the cover: high cheekbones stepping in to a narrow chin.
+  const half = [[0, -1.05], [0.62, -0.88], [0.92, -0.4], [1.02, 0.08], [0.62, 0.34], [0.5, 0.7], [0.16, 1.1], [0, 1.16]];
+  const plate = () => poly(ctx, [...half, ...half.slice(1, -1).reverse().map(([a, b]) => [-a, b])].map(([a, b]) => [x + a * rx, y + b * ry]));
   plate();
   ctx.fillStyle = phase === 'new' ? '#1b1712' : '#fbf5e8';
   ctx.fill();
@@ -309,21 +304,34 @@ export function drawGuard(ctx, x, y, h, { heading = 0, look = 0, walk = 0, tx = 
  */
 export function drawCrew(ctx, x, y, h, { phase = 'full', fx = 1, kneel = false, wave = 0 } = {}) {
   const k = h / 120;
+  // No second split mask on the floor: the driller wears orange overalls and a welder's visor,
+  // the driver a teal jacket, a red cap and shades.
+  const driver = phase !== 'full';
+  const suit = driver ? '#2b8a83' : '#d9711f';
+  const legsCol = driver ? '#1f3f4a' : '#b85a14';
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(k, k);
   footShadow(ctx, 0, 46, 24);
   if (kneel) {
-    limb(ctx, -fx * 6, 8, -fx * 20, 40, 10, '#1a1410');
-    limb(ctx, fx * 8, 8, fx * 16, 26, 10, '#1a1410');
-    limb(ctx, fx * 16, 26, fx * 14, 44, 10, '#1a1410');
-  } else legs(ctx, 0, false, '#1a1410', '#0d0a08');
-  inked(ctx, () => poly(ctx, [[-19, -30], [19, -30], [22, -4], [16, 10], [-16, 10], [-22, -4]]), '#2a211b', 3);
-  limb(ctx, fx * 16, -24, fx * 32, -6, 8, '#2a211b');
-  if (wave) limb(ctx, -fx * 16, -24, -fx * (26 + Math.sin(wave * 9) * 8), -52, 8, '#2a211b');
-  else limb(ctx, -fx * 16, -24, fx * 24, -2, 8, '#2a211b');
-  inked(ctx, () => ell(ctx, 0, -48, 16, 18), '#14100c', 3);
-  smallPlate(ctx, fx * 2, -46, 11, 13.5, phase);
+    limb(ctx, -fx * 6, 8, -fx * 20, 40, 10, legsCol);
+    limb(ctx, fx * 8, 8, fx * 16, 26, 10, legsCol);
+    limb(ctx, fx * 16, 26, fx * 14, 44, 10, legsCol);
+  } else legs(ctx, 0, false, legsCol, '#0d0a08');
+  inked(ctx, () => poly(ctx, [[-19, -30], [19, -30], [22, -4], [16, 10], [-16, 10], [-22, -4]]), suit, 3);
+  limb(ctx, fx * 16, -24, fx * 32, -6, 8, suit);
+  if (wave) limb(ctx, -fx * 16, -24, -fx * (26 + Math.sin(wave * 9) * 8), -52, 8, suit);
+  else limb(ctx, -fx * 16, -24, fx * 24, -2, 8, suit);
+  if (driver) {
+    inked(ctx, () => ell(ctx, 0, -46, 15, 17), '#e0a27a', 3);
+    inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-13, -50, 26, 8, 3); }, '#111', 2);
+    inked(ctx, () => { ctx.beginPath(); ctx.ellipse(0, -60, 16, 9, 0, Math.PI, 0); ctx.closePath(); }, '#d8342a', 2.5);
+    inked(ctx, () => { ctx.beginPath(); ctx.rect(fx * 2, -62, fx * 20, 5); }, '#d8342a', 2);
+  } else {
+    // A welder's visor: a square dark hood with a green glass window.
+    inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-15, -66, 30, 36, 5); }, '#4a4f58', 3);
+    inked(ctx, () => { ctx.beginPath(); ctx.rect(-10, -56, 20, 9); }, '#3ee08a', 2);
+  }
   ctx.restore();
 }
 

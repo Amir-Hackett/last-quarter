@@ -83,16 +83,14 @@ export function drawVan(ctx, x, y, w, h, t, opts = {}) {
   ctx.fillStyle = hurry && Math.sin(t * 12) > 0 ? '#ff2b1a' : '#8a1d12';
   ctx.fillRect(x + w - 8, y + h * 0.08, 6, 14);
   ctx.fillRect(x + w - 8, y + h * 0.92 - 14, 6, 14);
-  // NEW, the driver, in the cab: an all-black mask.
-  ctx.fillStyle = '#0b0807';
-  ellipse(ctx, x + w * 0.17, y + h * 0.34, 15, 17);
+  // NEW, the driver, in the cab: a red cap over a teal jacket, no mask.
+  ctx.fillStyle = '#2b8a83';
+  ellipse(ctx, x + w * 0.17, y + h * 0.34 + 14, 20, 11);
   ctx.fill();
-  // The thin amber crescent on NEW's black plate.
-  ctx.strokeStyle = AMBER;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(x + w * 0.17 + 2, y + h * 0.34, 9, Math.PI * 0.6, Math.PI * 1.4);
-  ctx.stroke();
+  ctx.fillStyle = '#d8342a';
+  ellipse(ctx, x + w * 0.17, y + h * 0.34, 14, 15);
+  ctx.fill();
+  ctx.fillRect(x + w * 0.17 - 4, y + h * 0.34 - 22, 8, 10);
 }
 
 /** The drill rig clamped on the vault door: a timer ring of its progress, sparks while it bites. */
