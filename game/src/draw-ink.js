@@ -2,10 +2,10 @@
 // torch and camera cones fall; the people standing on it, seen from the front; then the HUD (IN
 // THE VAN, the 60-second clock, PATROL xN.NN and its named stage) and the game-over screen.
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
-import { CONE, coneRange, conePolygon, torchOf } from './guard-cones.js';
+import { coneRange, conePolygon, torchOf } from './guard-cones.js';
 import { CASH, drawCrew, drawGuard, drawHalf, drawLoot, halfTop } from './people-front.js';
 import { drawCaughtPanel, drawLungeTitle } from './cover-lunge.js';
-import { DRILL, FIELD, FLOOR_VIEW, GUARDS, PANEL, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, toScreen } from './bank-floor.js';
+import { DRILL, FIELD, FLOOR_VIEW, PANEL, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, toScreen } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
 const FONT = '"Arial Black", "Arial Bold", Impact, "Helvetica Neue", sans-serif';
