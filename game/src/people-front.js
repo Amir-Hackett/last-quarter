@@ -9,7 +9,8 @@ const INK = '#0a0705';
 const AMBER = '#ffb52e';
 /** Cash is the one green thing in the game. */
 export const CASH = '#3fd07e';
-const CANVAS = '#c79d5e';
+const CANVAS = '#d9c08a';
+const STRAP = '#3b2616';
 /** The guards' coat: a steel blue, a grey of its own between the black thief, the walls and the floor. */
 const COAT = '#3e5684';
 
@@ -112,19 +113,28 @@ function pileBag(ctx, x, y, w, h, rot, kind) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
+  // A pale canvas sack, bulging, cinched by two dark straps, the money spilling out of its mouth:
+  // read as a bag of cash at a glance, not a brown loaf.
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.45); }, CANVAS, 3);
-  ctx.fillStyle = 'rgba(40,24,10,0.45)';
-  ctx.fillRect(-w / 2 + 3, h * 0.08, w - 6, h * 0.36);
+  ctx.fillStyle = 'rgba(70,46,14,0.35)';
+  ctx.fillRect(-w / 2 + 3, h * 0.12, w - 6, h * 0.3);
+  ctx.fillStyle = 'rgba(255,246,214,0.55)';
+  ctx.fillRect(-w / 2 + 5, -h / 2 + 3, w - 10, h * 0.16);
+  for (const sx of [-0.27, 0.27]) {
+    ctx.fillStyle = STRAP;
+    ctx.fillRect(w * sx - 2.5, -h / 2, 5, h);
+  }
   ctx.fillStyle = kind === 'gold' ? '#ffd34e' : CASH;
-  ctx.fillRect(-w * 0.32, -h / 2 - 3, w * 0.64, h * 0.42);
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.18, -h / 2 + 1);
+  ctx.lineTo(-w * 0.12, -h / 2 - h * 0.45);
+  ctx.lineTo(w * 0.02, -h / 2 - h * 0.3);
+  ctx.lineTo(w * 0.14, -h / 2 - h * 0.5);
+  ctx.lineTo(w * 0.2, -h / 2 + 1);
+  ctx.closePath();
+  ctx.fill();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
-  ctx.strokeRect(-w * 0.32, -h / 2 - 3, w * 0.64, h * 0.42);
-  ctx.strokeStyle = AMBER;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-w * 0.4, -h / 2 + 2);
-  ctx.lineTo(-w * 0.4, h * 0.2);
   ctx.stroke();
   ctx.restore();
 }
@@ -160,7 +170,7 @@ export function drawHalf(ctx, x, y, h, { fx = 1, walk = 0, moving = false, weigh
   }
   for (let i = n - 1; i >= 0; i -= 1) {
     const [dx, dy, r] = PILE[i];
-    pileBag(ctx, b * dx, dy, 40, 21, b * r, kinds[i]);
+    pileBag(ctx, b * dx, dy, 50, 22, b * r, kinds[i]);
   }
   legs(ctx, walk, moving, '#1a1410', '#0d0a08');
   // The jacket: black, broad at the shoulders, a hard amber rim on the lit edge.
