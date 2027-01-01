@@ -255,31 +255,49 @@ export function drawArrestPhoto(ctx, x, y, s, caught) {
   ctx.translate(x, y);
   ctx.scale(s, s);
   const light = { x0: 30, slope: 0.18 };
+  // A gloved finger: a capsule from its knuckle, two creases, back-lit amber on its outer edge.
+  const finger = (side, x, y, a, len, w) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -len, w, len + w / 2, w / 2);
+    ctx.fillStyle = '#1c1814';
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(side * (w / 2 - 3), -len + w / 2);
+    ctx.lineTo(side * (w / 2 - 3), -6);
+    ctx.stroke();
+    ctx.strokeStyle = '#4a3f36';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const k of [0.4, 0.7]) {
+      ctx.moveTo(-w / 2 + 4, -len * k);
+      ctx.lineTo(w / 2 - 4, -len * k);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
   for (const side of [-1, 1]) {
     inkPart(ctx, {
       pts: [[side * 150, 260], [side * 220, 150], [side * 236, 30], [side * 214, -60], [side * 178, -60], [side * 172, 30], [side * 120, 150], [side * 100, 260]],
       tone: '#5a4c40', shift: side > 0 ? 200 : -300,
     }, light);
-    inkPart(ctx, { pts: [[side * 170, -60], [side * 176, -112], [side * 214, -124], [side * 240, -104], [side * 232, -56]], tone: '#1c1814', shift: side > 0 ? 200 : -300, ink: 5 }, light);
-    for (let k = 0; k < 4; k += 1) {
-      const bx = side * (180 + k * 16);
-      const tip = [side * (170 + k * 22), -150 - (k === 1 || k === 2 ? 22 : 8)];
-      ctx.strokeStyle = INK;
-      ctx.lineCap = 'round';
-      ctx.lineWidth = 17;
-      ctx.beginPath();
-      ctx.moveTo(bx, -112);
-      ctx.lineTo(tip[0], tip[1]);
-      ctx.stroke();
-      ctx.strokeStyle = '#1c1814';
-      ctx.lineWidth = 10;
-      ctx.stroke();
-    }
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 17;
+    // Palm to us: thumb in toward the body, then index, middle, ring and little fanned out.
+    finger(side, side * 178, -86, side * -1.0, 44, 20);
+    for (let k = 0; k < 4; k += 1) finger(side, side * (186 + k * 16), -116, side * (-0.16 + k * 0.13), [50, 56, 52, 40][k], [18, 19, 18, 15][k]);
+    inkPart(ctx, { pts: [[side * 172, -58], [side * 170, -100], [side * 182, -128], [side * 240, -128], [side * 248, -100], [side * 234, -56]], tone: '#1c1814', shift: side > 0 ? 200 : -300, ink: 5 }, light);
+    ctx.strokeStyle = '#4a3f36';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(side * 176, -80);
-    ctx.lineTo(side * 150, -112);
+    ctx.moveTo(side * 186, -76);
+    ctx.quadraticCurveTo(side * 200, -100, side * 230, -106);
     ctx.stroke();
   }
   inkPart(ctx, {

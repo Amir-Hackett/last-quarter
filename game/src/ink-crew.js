@@ -46,7 +46,6 @@ export function drawCamera(ctx, x, y, look, s, t) {
 /** The getaway van from above, back doors open toward the hall, NEW at the wheel. */
 export function drawVan(ctx, x, y, w, h, t, opts = {}) {
   const { hurry = false } = opts;
-  // Body: nose to the left (out of the bay), back doors at the right.
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x, y, w, h, 18); }, '#2c2f36', 6, 4);
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x + w * 0.04, y + h * 0.1, w * 0.26, h * 0.8, 12); }, '#566070', 4);
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x + w * 0.36, y + h * 0.12, w * 0.6, h * 0.76, 8); }, '#191b20', 4);
@@ -80,7 +79,6 @@ export function drawVan(ctx, x, y, w, h, t, opts = {}) {
   ctx.fillStyle = hurry && Math.sin(t * 12) > 0 ? '#ff2b1a' : '#8a1d12';
   ctx.fillRect(x + w - 8, y + h * 0.08, 6, 14);
   ctx.fillRect(x + w - 8, y + h * 0.92 - 14, 6, 14);
-  // NEW, the driver, in the cab: a red cap over a teal jacket, no mask.
   ctx.fillStyle = '#2b8a83';
   ellipse(ctx, x + w * 0.17, y + h * 0.34 + 14, 20, 11);
   ctx.fill();
@@ -107,7 +105,6 @@ export function drawDrill(ctx, x, y, s, progress, jammed, kick, t) {
   ctx.arc(x, y, s * 0.92, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
   ctx.stroke();
   if (!jammed) {
-    // Where the bit bites the door: a hot white point, a spray of sparks fanning off the steel.
     const bx = x + s * 1.25;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';

@@ -3,11 +3,9 @@
 
 export const VIEW = { width: 1280, height: 720 };
 export const FIELD = { left: 0, top: 104, right: 1280, bottom: 720 };
-/** The HUD panel across the top of the screen. Nothing of the floor is ever drawn under it. */
 export const PANEL = { height: 84 };
 /** The whole plan, still all minute, drawn at 0.95 from (x, y) on the screen. */
 export const FLOOR_VIEW = { scale: 0.95, x: 32, y: 136 };
-/** A floor-plan point on the screen. */
 export function toScreen(x, y) {
   return [FLOOR_VIEW.x + x * FLOOR_VIEW.scale, FLOOR_VIEW.y + (y - FIELD.top) * FLOOR_VIEW.scale];
 }
@@ -54,7 +52,6 @@ export const GRILLES = DOORS.filter((d) => d.grille).map((d) => ({ x: d.x - T / 
 export const DRILL = { x: 972, y: 250, kickRadius: 50, kickSeconds: 0.4, runSeconds: 25, selfRestart: 8, lateRestart: 4, secondJamChance: 0.3 };
 export const PLAYER_START = { x: 236, y: 560 };
 
-/** The room a point is in (index into ROOMS). */
 export function roomAt(x, y) {
   const i = ROOMS.findIndex((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
   return i < 0 ? (x < 640 ? 0 : 5) : i;

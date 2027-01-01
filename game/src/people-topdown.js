@@ -2,7 +2,6 @@
 
 const INK = '#0a0705';
 const AMBER = '#ffb52e';
-/** Cash is the one green thing in the game. */
 export const CASH = '#3fd07e';
 const BONE = '#f4ecd8';
 const JACKET = '#231b16';
@@ -149,7 +148,6 @@ const PILE = [[0.62, 0], [0.8, -0.36], [0.8, 0.36], [1.1, -0.18], [1.1, 0.2], [1
 export function pileCount(weight) {
   return Math.min(PILE.length, Math.ceil(weight / 1.2));
 }
-/** How far HALF's drawing reaches from the body's centre, for this weight. */
 export function halfReach(weight) {
   const n = pileCount(weight);
   return SIZE.half * (n ? PILE[n - 1][0] + 0.45 : 0.75);
@@ -258,7 +256,6 @@ export function drawHalf(ctx, x, y, { face = 0, back = face, walk = 0, moving = 
   ctx.restore();
 }
 
-/** Each guard's walk: half a stride (px), shoulder roll, arm swing. */
 export const GAIT = {
   WARD: { len: 22, roll: 0.26, arm: 0.6 },
   VOSS: { len: 15, roll: 0.1, arm: 0.9 },
@@ -376,7 +373,7 @@ export function drawCrew(ctx, x, y, { phase = 'full', face = 0, kneel = false, w
 }
 
 /** Loot on the floor, known by its outline; a dropped bag spins and wears a dashed red ring. */
-export function drawLoot(ctx, x, y, kind, s, near = false, dropped = false, spin = 0) {
+export function drawLoot(ctx, x, y, kind, s, near = false, dropped = false, spin = 0, tw = 0.8) {
   if (dropped) {
     ctx.strokeStyle = '#e8432c';
     ctx.lineWidth = 3;
@@ -416,7 +413,6 @@ export function drawLoot(ctx, x, y, kind, s, near = false, dropped = false, spin
       ctx.restore();
     }
   } else if (kind === 'jewels') {
-    // Jewels behind glass: a case, three stones, a glint across the pane.
     inked(ctx, () => { ctx.beginPath(); ctx.rect(-18, -15, 36, 30); }, '#bfeaf0', 2.5);
     for (const [gx, gy, col] of [[-9, 2, '#ff4f7a'], [1, -5, '#4fa8ff'], [10, 3, '#5fffa0']]) inked(ctx, () => poly(ctx, [[gx, gy - 6], [gx + 5, gy], [gx, gy + 6], [gx - 5, gy]]), col, 1.5);
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
@@ -426,7 +422,6 @@ export function drawLoot(ctx, x, y, kind, s, near = false, dropped = false, spin
     ctx.lineTo(-2, -12);
     ctx.stroke();
   } else if (kind === 'painting') {
-    // The painting: a gilt frame round a little landscape.
     inked(ctx, () => { ctx.beginPath(); ctx.rect(-24, -18, 48, 34); }, '#e0a830', 3);
     ctx.fillStyle = '#6fb6ff';
     ctx.fillRect(-17, -11, 34, 20);
@@ -447,4 +442,11 @@ export function drawLoot(ctx, x, y, kind, s, near = false, dropped = false, spin
     }
   } else bagFromAbove(ctx, 0, 0, -0.2, 50, 28, 'cash');
   ctx.restore();
+  const gx = x + s * 0.6;
+  const gy = y - s * 0.5;
+  const r = s * 0.42 * tw;
+  const q = r * 0.2;
+  ctx.fillStyle = '#fffbe8';
+  poly(ctx, [[gx, gy - r], [gx + q, gy - q], [gx + r, gy], [gx + q, gy + q], [gx, gy + r], [gx - q, gy + q], [gx - r, gy], [gx - q, gy - q]]);
+  ctx.fill();
 }

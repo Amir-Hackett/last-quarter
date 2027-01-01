@@ -20,7 +20,6 @@ function playUntil(run, stop, greed = 3, limitSeconds = 60) {
   return false;
 }
 
-/** Is (x, y) inside the polygon given as a flat [x0, y0, x1, y1, ...] list? */
 function inPolygon(pts, x, y) {
   let inside = false;
   for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
@@ -41,10 +40,7 @@ export function dashMoment(r) {
   return r.guards.some((w) => w.active && inPolygon(conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18), p.x, p.y));
 }
 
-/**
- * Stage the named scene. Returns { screen, run, t, best }: the screen to draw, the run to draw it
- * from, the animation clock and the best score to show.
- */
+/** Stage the named scene: { screen, run, t, best }. */
 export function stageShot(name, seed) {
   const run = createRun(seed);
   if (name === 'play') {

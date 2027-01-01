@@ -18,7 +18,6 @@ function poly(ctx, pts) {
   ctx.closePath();
 }
 
-/** Fill a path, then stroke it in ink. */
 function inked(ctx, path, fill, width = 5) {
   path();
   ctx.fillStyle = fill;
@@ -29,7 +28,6 @@ function inked(ctx, path, fill, width = 5) {
   ctx.stroke();
 }
 
-/** Is a point inside the torch's cone? */
 function inBeam(x, y) {
   const a = Math.atan2(y - TORCH.y, x - TORCH.x);
   const u = a < 0 ? a + Math.PI * 2 : a;
@@ -44,7 +42,6 @@ function beamPath(ctx, far = 1700) {
   ctx.closePath();
 }
 
-/** The bay at night, the floor, the cone of light and its halftone screen. */
 function drawBay(ctx, w, h) {
   ctx.fillStyle = NIGHT;
   ctx.fillRect(0, 0, w, h);
@@ -87,7 +84,6 @@ function drawBay(ctx, w, h) {
   ctx.stroke();
 }
 
-/** The exit at the left: the van's open back doors under the bay opening, the shutter coming down. */
 function drawExit(ctx, t) {
   ctx.fillStyle = '#060a14';
   ctx.fillRect(0, 0, 268, 640);
@@ -599,14 +595,12 @@ function drawRunner(ctx, t) {
   fold(ctx, [540, 462], [560, 474], [586, 476], 3);
 }
 
-/** Fill a smooth closed outline with the current fill style. */
 function smoothPathFill(ctx, pts) {
   ctx.beginPath();
   smoothPath(ctx, pts);
   ctx.fill();
 }
 
-/** A straight-edged shape shifted by (dx, dy), for litShape. */
 function poly2(ctx, pts, dx, dy) {
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy)));
   ctx.closePath();
@@ -657,7 +651,6 @@ function drawLeak(ctx, t) {
   }
 }
 
-/** The title, set top left in the dark above the beam, and the strip that says what kind of game. */
 function drawLettering(ctx) {
   ctx.save();
   ctx.textBaseline = 'alphabetic';
@@ -690,7 +683,6 @@ function drawLettering(ctx) {
   ctx.restore();
 }
 
-/** The whole title panel; the hook runs along the bottom, the key prompt is drawn by the caller. */
 export function drawGreedTitle(ctx, w, h, t) {
   drawBay(ctx, w, h);
   drawExit(ctx, t);

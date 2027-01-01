@@ -67,7 +67,6 @@ export const EV_POCKET = 8192;
 export function carrySpeed(weight) {
   return PLAYER.speed * Math.max(PLAYER.minSpeedShare, 1 - PLAYER.slowPerWeight * weight);
 }
-/** The radius a cone can catch: HALF's body plus the rattle of every bag carried. */
 export function rattleRadius(weight) {
   return PLAYER.radius + PLAYER.rattlePerWeight * weight;
 }
@@ -92,7 +91,6 @@ export function createRun(seed) {
     patrol: 1,
     stage: 'QUIET',
     stageReached: 'QUIET',
-    // dash: time left in a dash; rest: the wait before the next; trail: its last positions.
     player: { x: PLAYER_START.x, y: PLAYER_START.y, facing: 0, face: 0, walk: 0, moving: false, carry: [], weight: 0, suspicion: 0, peak: 0, seenBy: -1, dash: 0, dx: 1, dy: 0, rest: 0, trail: [] },
     dashes: 0,
     dropped: 0,
@@ -135,7 +133,6 @@ export function createRun(seed) {
   return run;
 }
 
-/** Where the drill jams, as shares of its bore: once about halfway, and in some runs once more late. */
 function drillJams(rng) {
   const first = 0.42 + nextRandom(rng) * 0.16;
   const again = nextRandom(rng) < DRILL.secondJamChance;
@@ -202,12 +199,10 @@ export function canSee(guard) {
   return guard.active && guard.arrive >= 1;
 }
 
-/** True when any watching cone reaches (x,y) within `pr`: HALF is snatching under one. */
 function nearBeam(run, x, y, pr, walls) {
   return run.guards.some((g) => canSee(g) && coneSees(torchOf(g), coneRange(run.patrol, g.kind), x, y, pr, walls));
 }
 
-/** HALF standing too long in one spot sends the nearest guard to look (see LOITER). */
 function watchLoiter(run, dt) {
   const p = run.player;
   const L = run.loiter;

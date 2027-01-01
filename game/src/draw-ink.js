@@ -22,7 +22,6 @@ const ROOM_FLOOR = [
 const WARM = '#ffcf78';
 const mix = (c, d, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(d.slice(i, i + 2), 16) * k)).join(',')})`;
 
-/** The floor: each room in its own tones and pattern, its name stencilled in a corner. */
 function floorRooms(ctx, lit) {
   ROOMS.forEach((r, n) => {
     const [a, b, kind, s] = ROOM_FLOOR[n];
@@ -282,7 +281,6 @@ function makeLayer(lit) {
     ctx.fill();
   }
   for (const w of WALLS) wallBlock(ctx, w, lit);
-  // The loading bay's outer wall, night sky through the roller door.
   ctx.fillStyle = '#0b1430';
   ctx.fillRect(0, FIELD.top, 14, VIEW.height - FIELD.top);
   ctx.fillStyle = INK;
@@ -366,6 +364,14 @@ export function createRenderer(canvas) {
   edgeLayer.width = canvas.width;
   edgeLayer.height = canvas.height;
   const withOutline = (x, y, s, filter, draw) => withOutlineOn(ctx, x, y, s, filter, draw);
+  // The halftone grain laid over every beam.
+  const dots = document.createElement('canvas');
+  dots.width = dots.height = 9;
+  const dc = dots.getContext('2d');
+  dc.fillStyle = 'rgba(110,50,0,0.4)';
+  dc.arc(4.5, 4.5, 1.7, 0, Math.PI * 2);
+  dc.fill();
+  const grain = ctx.createPattern(dots, 'repeat');
 
   /** The beams, exactly the shapes that catch: hot at the lamp, red only while catching HALF. */
   function drawBeams(run, walls) {
@@ -384,11 +390,21 @@ export function createRenderer(canvas) {
       ctx.clip();
       ctx.drawImage(lit, 0, 0);
       drawDynamic(run, true);
+      // Everyone in the beam throws a hard shadow away from the torch.
+      ctx.fillStyle = 'rgba(12,6,2,0.6)';
+      for (const q of [run.player, ...run.guards.filter((g) => g.active && g.kind !== 'camera' && g !== b.w)]) {
+        const a = Math.atan2(q.y - b.torch.y, q.x - b.torch.x);
+        ctx.beginPath();
+        ctx.ellipse(q.x + Math.cos(a) * 46, q.y + Math.sin(a) * 46, 48, 24, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
       const g = ctx.createRadialGradient(b.torch.x, b.torch.y, 6, b.torch.x, b.torch.y, b.range);
       g.addColorStop(0, 'rgba(255,250,225,0.8)');
       g.addColorStop(0.3, b.catching ? 'rgba(255,50,30,0.5)' : 'rgba(255,200,90,0.2)');
       g.addColorStop(1, b.catching ? 'rgba(235,20,10,0.65)' : 'rgba(255,150,10,0.3)');
       ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+      ctx.fillStyle = grain;
       ctx.fillRect(0, 0, VIEW.width, VIEW.height);
       // A hot centre line down the beam.
       const cl = ctx.createLinearGradient(b.torch.x, b.torch.y, b.torch.x + Math.cos(b.torch.look) * b.range, b.torch.y + Math.sin(b.torch.look) * b.range);
@@ -481,7 +497,6 @@ export function createRenderer(canvas) {
       cast.push({ x: w.x, y: w.y, r: SIZE.guard * 0.6, guard: w, draw: () => {
         ctx.save();
         ctx.globalAlpha = w.arrive;
-        // A guard who sees HALF starts back for a moment, then runs at them.
         const startle = w.chase && w.chase.t < 0.3 ? 1 - w.chase.t / 0.3 : 0;
         drawGuard(ctx, w.x, w.y, { heading: w.heading, feet: w.feet ?? w.heading, look: w.look, walk: w.step, tx: torch.x, ty: torch.y, alarm: run.patrol >= 1.55, back: startle * 10, run: !!(w.chase || (w.visit && w.visit.run)), name: w.name });
         // Beside the cap: ! while the beam is on HALF, ? while coming to look where HALF stood.
@@ -525,7 +540,6 @@ export function createRenderer(canvas) {
         }
         ctx.stroke();
       }
-      // HALF alone in a heavy ink outline with a cream edge.
       withOutline(p.x, p.y, reach, `${inkOutline(INK, 3)} ${inkOutline('#fff1d0', 2.5)}`, (c) => drawHalf(c, p.x, p.y, opts));
     } });
     return cast;
@@ -543,7 +557,6 @@ export function createRenderer(canvas) {
     return hit;
   }
 
-  /** The screen box a person fills seen from above (HALF's with the bags). */
   function personBox(c) {
     const b = c.boxes || [[0, 0, c.r]];
     const [x0, y0] = toScreen(c.x + Math.min(...b.map(([x, , r]) => x - r)), c.y + Math.min(...b.map(([, y, r]) => y - r)));
@@ -626,7 +639,6 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  /** One moment of a run: the whole floor, loot, beams and cast. */
   function drawWorld(run, t) {
     ctx.fillStyle = INK;
     ctx.fillRect(0, PANEL.height, VIEW.width, VIEW.height - PANEL.height);
@@ -640,7 +652,6 @@ export function createRenderer(canvas) {
     if (run.shake > 0) ctx.translate(Math.sin(t * 90) * run.shake * 5, Math.cos(t * 77) * run.shake * 5);
     ctx.drawImage(dark, 0, 0);
     drawDynamic(run, false);
-    // The exit: the van's open back doors.
     const hurry = run.stage === 'FULL RESPONSE' || secondsLeft(run) <= 10;
     drawVan(ctx, 26, VAN.y - 120, 190, 240, t, { hurry });
     ctx.save();
@@ -682,8 +693,8 @@ export function createRenderer(canvas) {
     // HALF's ring: how far out a beam catches (growing with every bag), filling red with the meter.
     const gr = rattleRadius(p.weight);
     const glow = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, gr + 40);
-    glow.addColorStop(0, 'rgba(255,244,220,0.75)');
-    glow.addColorStop(1, 'rgba(255,244,220,0)');
+    glow.addColorStop(0, 'rgba(255,222,160,0.6)');
+    glow.addColorStop(1, 'rgba(255,200,120,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(p.x, p.y, gr + 40, 0, Math.PI * 2);
@@ -717,7 +728,6 @@ export function createRenderer(canvas) {
         continue;
       }
       if (l.from && l.age < 0.8) {
-        // The thump: a puff of dust round where it landed.
         const u = (l.age - 0.35) / 0.45;
         ctx.fillStyle = `rgba(240,232,214,${0.8 * (1 - u)})`;
         for (let i = 0; i < 6; i += 1) {
@@ -726,31 +736,61 @@ export function createRenderer(canvas) {
           ctx.fill();
         }
       }
-      drawLoot(ctx, l.x, l.y, l.kind, l.dropped ? 30 : 34, Math.hypot(l.x - p.x, l.y - p.y) < 140, l.dropped);
+      drawLoot(ctx, l.x, l.y, l.kind, l.dropped ? 36 : 42, Math.hypot(l.x - p.x, l.y - p.y) < 140, l.dropped, 0, 0.5 + 0.5 * Math.abs(Math.sin(t * 2.5 + l.x)));
     }
-    // The people, nearest the bottom drawn last.
     const cast = castOf(run, t).sort((a, b) => a.y - b.y);
     for (const c of cast) c.draw();
     for (const w of run.guards) if (w.active && w.kind === 'camera') drawCamera(ctx, w.x, w.y, w.look, 40, t);
-    // ALARM and up: red beacons turning on the back wall.
-    if (run.patrol >= 1.55 && !run.over) {
-      for (const [bx, by] of [[330, FIELD.top - 14], [1066, FIELD.top - 14]]) {
-        const a = t * 5 + bx;
-        const g2 = ctx.createRadialGradient(bx, by, 4, bx, by, 100);
-        g2.addColorStop(0, `rgba(255,50,30,${0.3 + 0.2 * Math.sin(a)})`);
-        g2.addColorStop(1, 'rgba(255,50,30,0)');
-        ctx.fillStyle = g2;
-        ctx.beginPath();
-        ctx.arc(bx, by, 100, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ff3b2a';
-        ctx.beginPath();
-        ctx.arc(bx, by, 9, 0, Math.PI * 2);
-        ctx.fill();
+    // Notes flutter out of the bags while HALF moves, trailing behind.
+    if (p.carry.length && p.moving) {
+      const bk = p.back ?? p.face;
+      for (let i = 0; i < 5; i += 1) {
+        const u = (t * 1.6 + i / 5) % 1;
+        const d = halfReach(p.weight) * 0.7 + u * 70;
+        ctx.globalAlpha = 1 - u;
+        note(p.x - Math.cos(bk) * d + Math.sin(t * 5 + i) * 16, p.y - Math.sin(bk) * d + Math.cos(t * 4 + i) * 16, t * 6 + i, 0.3 + 0.7 * Math.abs(Math.cos(t * 7 + i)));
+        ctx.globalAlpha = 1;
       }
     }
+    // A grab pops: a gold ring and rays burst from HALF.
+    const grab = run.popups.find((pp) => (pp.tone === 'risk' || pp.tone === 'gold') && pp.age < 0.35);
+    if (grab) {
+      const u = grab.age / 0.35;
+      ctx.strokeStyle = `rgba(255,214,94,${1 - u})`;
+      ctx.lineWidth = 7 * (1 - u) + 1;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 40 + 110 * u, 0, Math.PI * 2);
+      for (let i = 0; i < 10; i += 1) {
+        const a = (i * Math.PI) / 5;
+        ctx.moveTo(p.x + Math.cos(a) * (60 + 110 * u), p.y + Math.sin(a) * (60 + 110 * u));
+        ctx.lineTo(p.x + Math.cos(a) * (90 + 130 * u), p.y + Math.sin(a) * (90 + 130 * u));
+      }
+      ctx.stroke();
+    }
+    // ALARM and up: red beacons turning along the back wall, their light kept off the floor.
+    if (run.patrol >= 1.55 && !run.over) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-40, 0, 1360, FIELD.top);
+      ctx.clip();
+      for (const bx of [170, 500, 850, 1180]) {
+        const by = FIELD.top - 22;
+        const a = t * 5 + bx;
+        ctx.fillStyle = 'rgba(255,50,30,0.4)';
+        for (const k of [0, Math.PI]) {
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.arc(bx, by, 160, a + k - 0.35, a + k + 0.35);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#ff3b2a';
+        ctx.beginPath();
+        ctx.arc(bx, by, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.restore();
-    // Words on the floor, clear of every person.
     const people = cast.map((c) => personBox(c));
     // Words keep 10 px off HALF.
     const room = people.map((b, i) => (cast[i].half ? { x: b.x - 10, y: b.y - 10, w: b.w + 20, h: b.h + 20 } : b));
@@ -816,7 +856,6 @@ export function createRenderer(canvas) {
       outlinedText(ctx, `+$${money(sack)}`, bx, 46, 30, CASH, { width: 0.1 });
       outlinedText(ctx, 'IN THE BAGS', bx, 72, 20, CASH, { width: 0.1 });
     }
-    // The 60-second clock.
     const left = secondsLeft(run);
     const urgent = left <= 10;
     const secs = Math.ceil(left);
@@ -883,6 +922,20 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  function note(x, y, rot, sy, s = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(s, s * sy);
+    ctx.fillStyle = INK;
+    ctx.fillRect(-13, -6, 29, 15);
+    ctx.fillStyle = CASH;
+    ctx.fillRect(-14, -7, 29, 15);
+    ctx.fillStyle = '#f2fff6';
+    ctx.fillRect(-3, -7, 6, 15);
+    ctx.restore();
+  }
+
   function fallingNotes(since) {
     for (let i = 0; i < 26; i += 1) {
       const seedX = (i * 397) % 1280;
@@ -893,21 +946,10 @@ export function createRenderer(canvas) {
       if (x > 90 && x < 520 && y > 560 && y < 700) continue;
       if (x > 100 && x < 400 && y > 200 && y < 480) continue;
       if (x > 330 && x < 590 && y > 60 && y < 560) continue;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(Math.sin(since * 3 + i * 1.7) * 1.2);
-      ctx.scale(1, Math.max(0.2, Math.abs(Math.cos(since * 4 + i))));
-      ctx.fillStyle = INK;
-      ctx.fillRect(-27, -13, 58, 30);
-      ctx.fillStyle = CASH;
-      ctx.fillRect(-29, -15, 58, 30);
-      ctx.fillStyle = '#f2fff6';
-      ctx.fillRect(-6, -15, 12, 30);
-      ctx.restore();
+      note(x, y, Math.sin(since * 3 + i * 1.7) * 1.2, Math.max(0.2, Math.abs(Math.cos(since * 4 + i))), 2);
     }
   }
 
-  /** Game over, `since` seconds after the run ended. */
   function drawGameOver(run, best, isNewBest, t, since = 1) {
     drawWorld(run, t);
     ctx.fillStyle = 'rgba(8,12,22,0.84)';
@@ -982,7 +1024,6 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 12;
     ctx.strokeRect(photo.x, photo.y, photo.w, photo.h);
-    // The placard.
     ctx.fillStyle = INK;
     ctx.fillRect(114, 582, 380, 100);
     ctx.strokeStyle = AMBER;
@@ -998,7 +1039,6 @@ export function createRenderer(canvas) {
     const tally = caught ? `AT ${secs >= 60 ? '1:00' : `0:${String(secs).padStart(2, '0')}`}, ${run.stageReached}` : 'WITHOUT YOU';
     outlinedText(ctx, held, fx, 626, across(held, 30), caught ? '#ff6a4a' : GOLD, { align: 'center', width: 0.1 });
     outlinedText(ctx, tally, fx, 664, across(tally, 24), PAPER, { align: 'center', width: 0.1 });
-    // The headline.
     const hg = ctx.createLinearGradient(0, -92, 0, 0);
     hg.addColorStop(0, caught ? '#ffd0a0' : '#fff2a8');
     hg.addColorStop(1, caught ? '#ff3b1e' : '#f08a12');
@@ -1017,16 +1057,13 @@ export function createRenderer(canvas) {
     ctx.fillStyle = hg;
     outlinedText(ctx, word, 0, 0, headSize, hg, { width: 20 * (headSize / 120), shadow: 8 * (headSize / 120) });
     ctx.restore();
-    // One huge number: the haul, once.
     const haul = `$${money(run.banked)}`;
     outlinedText(ctx, 'IN THE VAN', 616, 222, 28, AMBER, { width: 0.1 });
-    // (Under a NEW BEST banner the number stays low enough to clear it.)
     const hs = fitSize(isNewBest ? 136 : 176, 1252 - 616, (s) => {
       const m = measure(ctx, haul, s);
       return m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 6;
     });
     outlinedText(ctx, haul, 616, 388, hs, GOLD, { width: 4, shadow: 8 });
-    // A new best shouts; an old one is a quiet line.
     if (isNewBest) {
       ctx.save();
       ctx.translate(1120, 226);
