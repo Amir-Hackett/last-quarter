@@ -7,8 +7,35 @@ export const CASH = '#3fd07e';
 const BONE = '#f4ecd8';
 const JACKET = '#231b16';
 const COAT = '#2c3a5e';
-/** Shoulder widths, world px: HALF about 80 across, a guard about 72. */
-export const SIZE = { half: 62, guard: 70, crew: 56 };
+/** Sizes, world px: HALF's shoulders 1.28 x 80 across (about 100), a guard's about 90. */
+export const SIZE = { half: 80, guard: 76, crew: 60 };
+const SUIT = '#9db4dc';
+const HOOD = '#5d77a6';
+
+/** Fill a shape, put its back half (away from `facing`) in hard shadow, then ink it. */
+function shaded(ctx, path, tone, facing, ink, shadow = 0.55) {
+  path();
+  ctx.fillStyle = tone;
+  ctx.fill();
+  ctx.save();
+  path();
+  ctx.clip();
+  ctx.rotate(facing + Math.PI * 0.25);
+  ctx.fillStyle = `rgba(6,4,3,${shadow})`;
+  ctx.beginPath();
+  ctx.moveTo(-200, 2);
+  for (let x = -200; x <= 200; x += 9) ctx.lineTo(x, (x / 9) % 2 ? 4 : -2);
+  ctx.lineTo(200, 200);
+  ctx.lineTo(-200, 200);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  path();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = ink;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
 
 function ell(ctx, x, y, rx, ry, rot = 0) {
   ctx.beginPath();
@@ -85,26 +112,39 @@ function bagFromAbove(ctx, x, y, rot, w, h, kind) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.42); }, '#d9c08a', 2.5);
-  ctx.fillStyle = 'rgba(70,45,20,0.35)';
-  ctx.fillRect(-w / 2 + 3, 0, w - 6, h / 2 - 3);
-  ctx.strokeStyle = '#3b2616';
-  ctx.lineWidth = 3;
+  shaded(ctx, () => { ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, h * 0.42); }, '#e7d6a6', -Math.PI / 2, Math.max(2.5, h * 0.09), 0.45);
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1.5, h * 0.06);
   ctx.beginPath();
-  ctx.moveTo(-w * 0.3, -h / 2);
-  ctx.lineTo(-w * 0.3, h / 2);
-  ctx.moveTo(w * 0.3, -h / 2);
-  ctx.lineTo(w * 0.3, h / 2);
+  ctx.moveTo(-w * 0.36, -h / 2);
+  ctx.lineTo(-w * 0.36, h / 2);
+  ctx.moveTo(w * 0.36, -h / 2);
+  ctx.lineTo(w * 0.36, h / 2);
   ctx.stroke();
   ctx.fillStyle = '#14100c';
-  ell(ctx, 0, 0, w * 0.22, h * 0.24);
+  ell(ctx, 0, 0, w * 0.3, h * 0.22);
   ctx.fill();
-  ctx.fillStyle = { gold: '#ffc93a', jewels: '#4fa8ff', painting: '#e0a830' }[kind] || CASH;
-  for (const k of [-0.1, 0.08]) ctx.fillRect(w * k - 3, -h * 0.16, 6, h * 0.3);
+  const fill = { gold: '#f2c14e', jewels: '#6fd0ff', painting: '#e0a830' }[kind] || CASH;
+  for (const k of [-0.16, 0, 0.16]) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(w * k - w * 0.07, -h * 0.17, w * 0.14, h * 0.3);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(w * k - w * 0.07, -h * 0.17, w * 0.14, h * 0.3);
+    if (fill === CASH) {
+      ctx.fillStyle = '#f2fff6';
+      ctx.fillRect(w * k - w * 0.07, -h * 0.04, w * 0.14, h * 0.07);
+    }
+  }
+  ctx.strokeStyle = AMBER;
+  ctx.lineWidth = Math.max(1.2, h * 0.05);
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.3, -h / 2 + 2);
+  ctx.lineTo(w * 0.3, -h / 2 + 2);
+  ctx.stroke();
   ctx.restore();
 }
 
-/** Where the bags ride behind the shoulders, [back, side] in units of the size. */
 const PILE = [[0.62, 0], [0.8, -0.36], [0.8, 0.36], [1.1, -0.18], [1.1, 0.2], [1.36, 0]];
 export function pileCount(weight) {
   return Math.min(PILE.length, Math.ceil(weight / 1.2));
@@ -113,6 +153,19 @@ export function pileCount(weight) {
 export function halfReach(weight) {
   const n = pileCount(weight);
   return SIZE.half * (n ? PILE[n - 1][0] + 0.45 : 0.75);
+}
+
+/** What HALF covers as circles [dx, dy, r]: the body (arms out in a dash), and the pile behind. */
+export function halfBoxes(weight, back, dash) {
+  const s = SIZE.half;
+  const out = [[0, 0, dash ? s * 1.5 : s * 0.8]];
+  const n = pileCount(weight);
+  if (n) {
+    const far = PILE[n - 1][0];
+    const d = ((0.62 + far) / 2) * s * (dash ? 1.4 : 1);
+    out.push([-Math.cos(back) * d, -Math.sin(back) * d, ((far - 0.62) / 2 + 0.5) * s * (dash ? 1.3 : 1)]);
+  }
+  return out;
 }
 
 /** HALF: `back` is where the bags have got to (a beat late); `dash` [dx, dy] stretches the body. */
@@ -137,7 +190,7 @@ export function drawHalf(ctx, x, y, { face = 0, back = face, walk = 0, moving = 
     ell(ctx, 6, 8, s * 0.34, s * 0.58, f);
     ctx.fill();
   }
-  const BOOT = '#2e241d';
+  const BOOT = '#15120f';
   if (dash) boots(ctx, f, 0, false, len, s * 0.12, s * 0.16, BOOT);
   else if (skid > 0) boots(ctx, f, len * 1.6, true, len, s * 0.24, s * 0.16, BOOT);
   else boots(ctx, f, dist, moving, len, s * 0.2, s * 0.17, BOOT);
@@ -150,9 +203,8 @@ export function drawHalf(ctx, x, y, { face = 0, back = face, walk = 0, moving = 
     const [b, side] = PILE[i];
     bagFromAbove(ctx, -bc * b * s * bob - bs * side * s, -bs * b * s * bob + bc * side * s, back + Math.PI / 2 + side * 0.5, s * 0.78, s * 0.44, kinds[i]);
   }
-  // Hips under the jacket, turned against the shoulders.
-  inked(ctx, () => ell(ctx, -c * s * 0.05, -sn * s * 0.05, s * 0.17, s * 0.34, f - roll * 0.8), '#15100d', 2.5);
-  // Long arms bent at the elbow pump against the legs (both thrown forward in the dash).
+  inked(ctx, () => ell(ctx, -c * s * 0.05, -sn * s * 0.05, s * 0.22, s * 0.4, f - roll * 0.8), '#2a3550', 2.5);
+  // Arms pump against the legs (both thrown forward in the dash), black gloves.
   for (const side of [-1, 1]) {
     const a = moving && !dash ? footAt(dist, side, len)[0] : 0;
     const ang = f + roll;
@@ -163,52 +215,46 @@ export function drawHalf(ctx, x, y, { face = 0, back = face, walk = 0, moving = 
     const p = at(0, s * 0.54);
     const e = dash ? at(reach * 0.5, s * 0.48) : at(reach * 0.45 - s * 0.06, s * 0.6);
     const h = dash ? at(reach, s * 0.24) : at(reach, s * 0.44);
-    arm(ctx, p, e, h, s * 0.15);
+    arm(ctx, p, e, h, s * 0.17, '#b4c6e6', '#111', false);
   }
-  // Shoulders: a lean dark jacket, wide across and narrow front to back, rolling against the hips.
-  inked(ctx, () => ell(ctx, 0, 0, s * 0.22, s * 0.62, f + roll), JACKET, 3);
-  ctx.strokeStyle = AMBER;
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, s * 0.17, s * 0.56, f + roll, -1, 1);
-  ctx.stroke();
-  // The hood, coming to a soft point at the back, and on it the split mask turned up to us.
-  const hx = c * s * 0.06;
-  const hy = sn * s * 0.06;
-  const hr = s * 0.31;
-  inked(ctx, () => {
-    const b = f + Math.PI;
-    const tip = [hx + Math.cos(b) * hr * 1.55, hy + Math.sin(b) * hr * 1.55];
+  shaded(ctx, () => ell(ctx, 0, 0, s * 0.34, s * 0.64, f + roll), SUIT, f + roll, Math.max(2.5, s * 0.07));
+  if (n) {
+    ctx.strokeStyle = '#1a1511';
+    ctx.lineWidth = s * 0.08;
     ctx.beginPath();
-    ctx.arc(hx, hy, hr, b + 0.75, b - 0.75 + 2 * Math.PI);
-    ctx.quadraticCurveTo(hx + Math.cos(b - 0.35) * hr * 1.2, hy + Math.sin(b - 0.35) * hr * 1.2, tip[0], tip[1]);
-    ctx.quadraticCurveTo(hx + Math.cos(b + 0.35) * hr * 1.2, hy + Math.sin(b + 0.35) * hr * 1.2, hx + Math.cos(b + 0.75) * hr, hy + Math.sin(b + 0.75) * hr);
-    ctx.closePath();
-  }, INK, 3);
+    for (const side of [-1, 1]) {
+      ctx.moveTo(-sn * side * s * 0.4 + c * s * 0.08, c * side * s * 0.4 + sn * s * 0.08);
+      ctx.lineTo(-bc * s * 0.34, -bs * s * 0.34);
+    }
+    ctx.stroke();
+  }
+  // The hood, round, and at its front the plate turned up to us: black half, bone half.
+  const hx = c * s * 0.05;
+  const hy = sn * s * 0.05;
+  shaded(ctx, () => ell(ctx, hx, hy, s * 0.29, s * 0.29, f), HOOD, f, Math.max(2, s * 0.06));
   ctx.save();
-  ctx.translate(hx + c * s * 0.06, hy + sn * s * 0.06);
+  ctx.translate(hx + c * s * 0.09, hy + sn * s * 0.09);
   ctx.rotate(f);
-  const mask = () => ell(ctx, 0, 0, s * 0.27, s * 0.26);
-  mask();
-  ctx.fillStyle = BONE;
+  const plate = () => ell(ctx, 0, 0, s * 0.22, s * 0.36);
+  plate();
+  ctx.fillStyle = '#f7f2e8';
   ctx.fill();
   ctx.save();
-  mask();
+  plate();
   ctx.clip();
-  ctx.fillStyle = '#050303';
+  ctx.fillStyle = INK;
   ctx.fillRect(-s, -s, 2 * s, s);
   ctx.restore();
-  ctx.strokeStyle = BONE;
-  ctx.lineWidth = 2;
-  mask();
+  plate();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(2, s * 0.05);
   ctx.stroke();
-  ctx.fillStyle = INK;
-  poly(ctx, [[s * 0.02, s * 0.05], [s * 0.12, s * 0.1], [s * 0.04, s * 0.11]]);
-  ctx.fill();
-  ctx.fillStyle = BONE;
-  poly(ctx, [[s * 0.02, -s * 0.05], [s * 0.12, -s * 0.1], [s * 0.04, -s * 0.11]]);
-  ctx.fill();
   ctx.restore();
+  ctx.strokeStyle = '#f4f8ff';
+  ctx.lineWidth = Math.max(1.5, s * 0.05);
+  ctx.beginPath();
+  ctx.ellipse(0, 0, s * 0.36, s * 0.67, f + roll, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -237,10 +283,8 @@ export function drawGuard(ctx, x, y, { heading = 0, feet = heading, look = 0, wa
   ell(ctx, 6, 8, s * 0.5, s * 0.4, heading);
   ctx.fill();
   boots(ctx, feet, dist, true, len, s * 0.18, s * 0.16, '#16161c');
-  // The coat's tail, a beat behind the body.
   const tail = Math.sin(ph - 1) * 0.25;
   inked(ctx, () => ell(ctx, -c * s * 0.12, -sn * s * 0.12, s * 0.22, s * 0.4, heading + tail), '#222d4a', 2.5);
-  // The free arm swinging from the shoulder, on the side away from the torch.
   const lx = tx - x;
   const ly = ty - y;
   const side = (-sn * lx + c * ly) >= 0 ? -1 : 1;
@@ -248,7 +292,7 @@ export function drawGuard(ctx, x, y, { heading = 0, feet = heading, look = 0, wa
   const fsx = -Math.sin(heading + roll) * side * s * 0.45;
   const fsy = Math.cos(heading + roll) * side * s * 0.45;
   arm(ctx, [fsx, fsy], 0, [fsx + Math.cos(heading + sw) * s * 0.34, fsy + Math.sin(heading + sw) * s * 0.34], s * 0.17, COAT, '#e2a96a', false);
-  // The torch arm stretched out from the shoulder, the torch in the fist, its lens where the beam starts.
+  // The torch arm, its lens where the beam starts.
   const tsx = Math.sin(heading + roll) * side * s * 0.42;
   const tsy = -Math.cos(heading + roll) * side * s * 0.42;
   ctx.save();
@@ -258,16 +302,19 @@ export function drawGuard(ctx, x, y, { heading = 0, feet = heading, look = 0, wa
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-4, -7, 6, 14, 2); }, '#8a8a92', 2);
   ctx.restore();
   arm(ctx, [tsx, tsy], 0, [lx - Math.cos(look) * 20, ly - Math.sin(look) * 20], s * 0.17, COAT, '#e2a96a', false);
-  // Broad coat shoulders, red epaulettes (brighter under the alarm).
-  inked(ctx, () => ell(ctx, 0, 0, s * 0.3, s * 0.52, heading + roll), COAT, 3);
-  ctx.strokeStyle = '#8fa2c8';
-  ctx.lineWidth = 2;
+  // Coat shoulders in hard shadow, a cold light rim all round, lit red epaulettes.
+  shaded(ctx, () => ell(ctx, 0, 0, s * 0.28, s * 0.52, heading + roll), COAT, heading + roll, 3);
+  ctx.strokeStyle = '#cfe0ff';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.ellipse(0, 0, s * 0.25, s * 0.46, heading + roll, -1, 1);
+  ctx.ellipse(0, 0, s * 0.3, s * 0.55, heading + roll, 0, Math.PI * 2);
   ctx.stroke();
   for (const e of [-1, 1]) {
-    ctx.fillStyle = alarm ? '#ff3b2a' : '#c8322a';
-    ell(ctx, -Math.sin(heading + roll) * e * s * 0.38, Math.cos(heading + roll) * e * s * 0.38, s * 0.11, s * 0.07, heading + roll);
+    const ex = -Math.sin(heading + roll) * e * s * 0.38;
+    const ey = Math.cos(heading + roll) * e * s * 0.38;
+    inked(ctx, () => ell(ctx, ex, ey, s * 0.12, s * 0.08, heading + roll), alarm ? '#ff3b2a' : '#e0402e', 2);
+    ctx.fillStyle = 'rgba(255,220,200,0.8)';
+    ell(ctx, ex + Math.cos(heading) * s * 0.03, ey + Math.sin(heading) * s * 0.03, s * 0.05, s * 0.025, heading + roll);
     ctx.fill();
   }
   // The cap, turned to the look first; running, the head goes ahead of the body.
@@ -275,12 +322,17 @@ export function drawGuard(ctx, x, y, { heading = 0, feet = heading, look = 0, wa
   ctx.translate(Math.cos(look) * (s * 0.04 + lean), Math.sin(look) * (s * 0.04 + lean));
   ctx.rotate(look);
   inked(ctx, () => { ctx.beginPath(); ctx.ellipse(s * 0.2, 0, s * 0.15, s * 0.22, 0, -Math.PI / 2, Math.PI / 2); ctx.closePath(); }, '#06070c', 2);
-  inked(ctx, () => ell(ctx, 0, 0, s * 0.25, s * 0.25), '#1b2440', 2.5);
-  ctx.fillStyle = AMBER;
-  ell(ctx, s * 0.12, 0, s * 0.05, s * 0.045);
+  shaded(ctx, () => ell(ctx, 0, 0, s * 0.25, s * 0.25), '#24305a', 0, 2.5, 0.45);
+  ctx.strokeStyle = '#cfe0ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, s * 0.27, -2.2, 2.2);
+  ctx.stroke();
+  inked(ctx, () => ell(ctx, s * 0.13, 0, s * 0.075, s * 0.065), '#ffd54a', 1.5);
+  ctx.fillStyle = '#fffbe0';
+  ell(ctx, s * 0.15, -s * 0.02, s * 0.025, s * 0.02);
   ctx.fill();
   ctx.restore();
-  // The torch's hot lens, exactly where the beam starts.
   const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, 16);
   g.addColorStop(0, 'rgba(255,255,240,1)');
   g.addColorStop(0.4, 'rgba(255,230,160,0.8)');

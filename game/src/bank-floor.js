@@ -11,16 +11,13 @@ export const FLOOR_VIEW = { scale: 0.95, x: 32, y: 136 };
 export function toScreen(x, y) {
   return [FLOOR_VIEW.x + x * FLOOR_VIEW.scale, FLOOR_VIEW.y + (y - FIELD.top) * FLOOR_VIEW.scale];
 }
-/** Where HALF's body may stand: low enough that the tallest pile clears the panel, high enough that the feet stay on the screen. */
+/** Where HALF's body may stand. */
 export const WALKABLE = { top: 150, bottom: 684 };
 
 /** The van's open back doors: carry bags in here and they are banked. */
 export const VAN = { x: 236, y: 412, r: 70 };
 
-/**
- * The rooms, edge to edge (split at the middle of each wall). `pays` is how far it is from the
- * van in doors, for the loot placed there.
- */
+/** The rooms, edge to edge. */
 export const ROOMS = [
   { name: 'LOADING BAY', x: 0, y: 104, w: 311, h: 616 },
   { name: 'TELLERS', x: 311, y: 104, w: 380, h: 299 },
@@ -29,10 +26,7 @@ export const ROOMS = [
   { name: 'DEPOSIT BOXES', x: 691, y: 403, w: 320, h: 317 },
   { name: 'VAULT', x: 1011, y: 104, w: 269, h: 616 },
 ];
-/**
- * The doors: the middle of each gap, the two rooms it joins (by index), which way it faces
- * ('x': the wall runs up and down), and `grille` for the two vault doors, shut until it opens.
- */
+/** Doors: gap middle, rooms joined, axis ('x': wall runs up and down), `grille` on the vault. */
 export const DOORS = [
   { x: 311, y: 230, a: 0, b: 1, axis: 'x' },
   { x: 311, y: 600, a: 0, b: 2, axis: 'x' },

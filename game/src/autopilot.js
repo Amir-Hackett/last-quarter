@@ -5,7 +5,6 @@ import { STEP, carrying, secondsLeft, stepRun } from './stealth-run.js';
 
 const MOVES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
-/** Where the pilot wants to go: the van when laden or late, the drill when it jams, else the nearest loot. */
 export function pilotGoal(run, greed = 3, toTheWire = false) {
   const p = run.player;
   const toVan = Math.hypot(p.x - VAN.x, p.y - VAN.y);
@@ -31,7 +30,6 @@ function steerPoint(p, goal, run) {
   return nextWaypoint(p, goal, run.drill.open);
 }
 
-/** How a move (dx, dy, dash) plays out over `lookahead` steps on a copy of the run. */
 function tryMove(run, m, lookahead, aim) {
   const copy = structuredClone(run);
   let seen = 0;

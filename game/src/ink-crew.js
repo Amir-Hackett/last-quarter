@@ -11,7 +11,6 @@ function ellipse(ctx, x, y, rx, ry, rot = 0) {
   ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
 }
 
-/** Fill then ink a path made by `shape`; `rim` > 0 thickens the ink (no light outlines anywhere). */
 export function inked(ctx, shape, fill, ink = 4, rim = 0) {
   if (rim > 0) {
     shape();

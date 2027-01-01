@@ -14,7 +14,6 @@ export function coneRange(patrol, kind = 'patrol') {
   return patrol >= 1.25 ? CONE.torchRange : CONE.range;
 }
 
-/** Ray distance into an axis-aligned rectangle (slab method), or Infinity. */
 function rayToRect(ox, oy, dx, dy, r) {
   if (ox > r.x && ox < r.x + r.w && oy > r.y && oy < r.y + r.h) return 0;
   let tmin = -Infinity;
@@ -40,7 +39,6 @@ function wrapAngle(a) {
   return a;
 }
 
-/** Distance along the ray (ox,oy)+t(dx,dy) to the first wall it enters, or Infinity. (dx,dy) is a unit vector. */
 export function rayToWall(ox, oy, dx, dy, walls) {
   let best = Infinity;
   for (const w of walls) {
@@ -62,7 +60,6 @@ export function rayToWall(ox, oy, dx, dy, walls) {
   return best;
 }
 
-/** True when a wall stands between (ax,ay) and (bx,by). */
 export function wallBlocks(ax, ay, bx, by, walls) {
   const dx = bx - ax;
   const dy = by - ay;

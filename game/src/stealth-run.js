@@ -34,7 +34,7 @@ export const LOOT = {
   gold: { value: 1700, weight: 3.5, back: 7 },
 };
 // radius: HALF's body for walls, hits and grabs. Empty-handed HALF is quick; loaded, slow.
-export const PLAYER = { radius: 27, speed: 300, slowPerWeight: 0.085, minSpeedShare: 0.38, rattlePerWeight: 5 };
+export const PLAYER = { radius: 31, speed: 300, slowPerWeight: 0.085, minSpeedShare: 0.38, rattlePerWeight: 5 };
 // The dash: `dist` px in `time` s, uncatchable; loaded it throws the top bag `throw` px back.
 export const DASH = { dist: 170, time: 0.16, rest: 1.1, loadedRest: 0.3, throw: 90 };
 /** Who hears a noise: guards within `hear` px (from ALARM, the two nearest, anywhere, running). */
@@ -60,12 +60,10 @@ export const EV_KICK = 128;
 export const EV_SPOTTED = 256;
 export const EV_JAM = 512;
 export const EV_DASH = 1024;
-/** A dash that went through a beam (the frame holds a moment). */
 export const EV_DASH_BEAM = 2048;
 export const EV_NOISE = 4096;
 export const EV_POCKET = 8192;
 
-/** HALF's speed with this much weight on their back. */
 export function carrySpeed(weight) {
   return PLAYER.speed * Math.max(PLAYER.minSpeedShare, 1 - PLAYER.slowPerWeight * weight);
 }
@@ -76,12 +74,10 @@ export function rattleRadius(weight) {
 
 const OPEN_WALLS = WALLS;
 const SHUT_WALLS = [...WALLS, ...GRILLES];
-/** Every wall standing now: the fixed ones, and the vault's grilles until the drill opens them. */
 export function wallsOf(run) {
   return run.drill.open ? OPEN_WALLS : SHUT_WALLS;
 }
 
-/** A fresh run from a seed. Everything that happens next follows from the seed and the inputs. */
 export function createRun(seed) {
   const rngTmp = seedRandom(seed);
   const run = {
@@ -120,8 +116,6 @@ export function createRun(seed) {
     flash: 0,
   };
   run.rng = rngTmp;
-  // The seed sets where on its beat each guard starts, the camera's swing, and which places start
-  // filled (the rest fill within a few seconds).
   GUARDS.forEach((g, i) => {
     const k = Math.floor(nextRandom(rngTmp) * g.route.length);
     const a = g.route[k];
@@ -149,7 +143,6 @@ function drillJams(rng) {
   return again ? [first, late] : [first];
 }
 
-/** Put the piece for place `i` back (after a beat, if HALF is standing on it). */
 function placeLoot(run, i) {
   const s = LOOT_SPOTS[i];
   if (Math.hypot(run.player.x - s.x, run.player.y - s.y) < 90) {
@@ -189,12 +182,10 @@ function noise(run, x, y, events, bag = 0) {
   if (go.length) popup(run, x, y - 60, `${go[0].g.name}${go.length > 1 ? ' +' + (go.length - 1) : ''} HEARD IT`, 'hear');
 }
 
-/** $1,200 style. */
 export function dollars(n) {
   return `$${Math.round(n).toLocaleString('en-US')}`;
 }
 
-/** A floating message; a '|' splits it into a big first line and a smaller second. */
 function popup(run, x, y, text, tone) {
   run.popups.push({ x, y, text, tone, age: 0 });
 }
@@ -229,7 +220,6 @@ function watchLoiter(run, dt) {
     return;
   }
   L.t += dt;
-  // The guards grow less patient as the patrol stage climbs.
   if (L.t < LOITER.warn[run.stage] || run.guards.some((g) => g.visit)) return;
   let pick = null;
   let best = Infinity;
@@ -253,13 +243,11 @@ function moveGuards(run, dt, walls, events) {
   run.guards.forEach((w, i) => {
     const def = GUARDS[i];
     if (!w.active) {
-      // Joining, but not on top of another guard.
       if (run.patrol < def.joins || run.guards.some((o) => o.active && o.kind !== 'camera' && ((o.x - w.x) / GUARD_GAP.x) ** 2 + ((o.y - w.y) / GUARD_GAP.y) ** 2 < 1.2)) return;
       w.active = true;
     }
     w.arrive = Math.min(1, w.arrive + dt / ARRIVE_SECONDS);
     if (def.kind === 'camera') {
-      // From ALARM on the cameras pan half as fast again.
       w.phase += def.rate * (run.patrol >= 1.55 ? 1.5 : 1) * speedUp * dt;
       w.look = def.base + def.amp * Math.sin(w.phase);
       w.heading = w.look;
@@ -280,7 +268,6 @@ function moveGuards(run, dt, walls, events) {
       }
     }
     if (w.visit && run.time >= w.visit.until) {
-      // Back to the beat by its nearest point.
       w.visit = null;
       let near = Infinity;
       def.route.forEach((q, k) => {
@@ -296,7 +283,6 @@ function moveGuards(run, dt, walls, events) {
       const bag = run.loot.find((l) => l.id === w.visit.bag);
       if (!bag) w.visit.bag = 0;
       else if (Math.hypot(bag.x - w.x, bag.y - w.y) < 30 && bag.age > 0.35) {
-        // First there: the money goes inside the coat, gone.
         run.loot.splice(run.loot.indexOf(bag), 1);
         run.pocketed += bag.value;
         popup(run, w.x, w.y - 60, `${w.name} POCKETS IT|-${dollars(bag.value)}`, 'hear');
@@ -311,7 +297,6 @@ function moveGuards(run, dt, walls, events) {
     const d = Math.hypot(dx, dy);
     const reach = w.chase ? 30 : w.visit ? (w.visit.bag ? 4 : w.visit.loiter ? LOITER.reach : 50) : 0;
     if ((w.visit || w.chase) && goal === aim && d <= reach) {
-      // There: stand and sweep the torch across the spot.
       w.heading = Math.atan2(dy, dx);
       w.phase += def.rate * speedUp * dt;
       if (!w.chase) w.look = w.heading + 0.5 * Math.sin(w.phase * 1.6);
@@ -321,7 +306,6 @@ function moveGuards(run, dt, walls, events) {
     const ox = w.x;
     const oy = w.y;
     const stepLen = def.speed * speedUp * pace * dt;
-    // A step that would close on a guard earlier in the list waits.
     const nx = w.x + (dx / (d || 1)) * Math.min(d, stepLen);
     const ny = w.y + (dy / (d || 1)) * Math.min(d, stepLen);
     const apart = (o, x, y) => ((o.x - x) / GUARD_GAP.x) ** 2 + ((o.y - y) / GUARD_GAP.y) ** 2;
@@ -363,13 +347,10 @@ function moveGuards(run, dt, walls, events) {
       w.x += (dx / d) * stepLen;
       w.y += (dy / d) * stepLen;
     }
-    // Off the beat (going to look, or walking back to it), a guard slides along walls.
     if (w.visit || w.chase) w.offBeat = true;
     if (w.offBeat) pushOut(w, 22, walls);
-    // The legs follow the ground actually covered (for the drawing).
     w.step += Math.hypot(w.x - ox, w.y - oy) * 0.06;
     w.heading = turnTo(w.heading, Math.atan2(dy, dx), dt * 6 * speedUp);
-    // The feet come round after the shoulders (for the drawing).
     w.feet = turnTo(w.feet ?? w.heading, w.heading, dt * 4 * speedUp);
     w.phase += def.rate * speedUp * dt;
     // Going to a noise the torch stays on the spot; on the beat it sweeps about the way ahead.
@@ -379,7 +360,6 @@ function moveGuards(run, dt, walls, events) {
   });
 }
 
-/** Angle `a` turned toward `b` by the share `k` of the way (the short way round). */
 function turnTo(a, b, k) {
   let d = b - a;
   while (d > Math.PI) d -= 2 * Math.PI;
@@ -387,7 +367,6 @@ function turnTo(a, b, k) {
   return a + d * Math.min(1, k);
 }
 
-/** Push a body of radius r at p out of every wall it overlaps. */
 function pushOut(p, r, walls) {
   for (const w of walls) {
     if (w.w !== undefined) {
@@ -401,7 +380,6 @@ function pushOut(p, r, walls) {
         p.x = cx + (ox / d) * r;
         p.y = cy + (oy / d) * r;
       } else {
-        // Centre inside the rectangle (a closing shutter): out by the nearest side.
         const out = [[w.x - r - p.x, 0], [w.x + w.w + r - p.x, 0], [0, w.y - r - p.y], [0, w.y + w.h + r - p.y]];
         out.sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]));
         p.x += out[0][0];
@@ -425,7 +403,6 @@ function movePlayer(run, dx, dy, dt, walls, dash, events) {
   const len = Math.hypot(dx, dy);
   p.rest = Math.max(0, p.rest - dt);
   if (dash && p.dash <= 0 && p.rest <= 0) {
-    // The dash goes the way of the push (or the way HALF faces), at once.
     if (len > 0) {
       p.dx = dx / len;
       p.dy = dy / len;
@@ -478,7 +455,6 @@ function movePlayer(run, dx, dy, dt, walls, dash, events) {
   pushOut(p, PLAYER.radius, walls);
   p.x = Math.max(FIELD.left + PLAYER.radius, Math.min(FIELD.right - PLAYER.radius, p.x));
   p.y = Math.max(WALKABLE.top, Math.min(WALKABLE.bottom, p.y));
-  // The legs follow the ground actually covered (for the drawing).
   if (p.dash <= 0) p.walk += Math.hypot(p.x - vx0, p.y - vy0) * 0.045;
 }
 
@@ -515,7 +491,6 @@ function runDrill(run, dt, events) {
       d.kick += dt;
       events.value |= EV_KICK;
     } else d.kick = Math.max(0, d.kick - dt);
-    // A second, late jam clears itself quicker: one jam is tension, two long ones are a chore.
     if (d.kick >= DRILL.kickSeconds || d.stuck >= (d.jamCount > 1 ? DRILL.lateRestart : DRILL.selfRestart)) {
       if (d.kick >= DRILL.kickSeconds) run.kicks += 1;
       d.jammed = false;
@@ -658,7 +633,6 @@ export function stepRun(run, dx, dy, dt = STEP, dash = false) {
     endRun(run, 'time');
     events.value |= EV_TIME_UP;
   }
-  // The HUD's number is always the formula on the state as it now stands.
   run.patrol = patrolSpeed(run.time, run.alarm);
   return events.value;
 }
@@ -673,7 +647,6 @@ export function carrying(run) {
   return carriedValue(run.player);
 }
 
-/** The rank a banked haul earns on the game-over screen. */
 export function rankFor(banked) {
   if (banked >= 8000) return 'MASTER THIEF';
   if (banked >= 5500) return 'VAULT CRACKER';

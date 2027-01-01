@@ -69,7 +69,6 @@ export function stageShot(name, seed) {
     return { screen: 'play', run, t: run.time, best: 0 };
   }
   if (name === 'end') {
-    // The best to beat comes from an earlier job (the next seed) played out in full by the careful pilot.
     const earlier = createRun(seed + 1);
     playUntil(earlier, () => false, 3);
     // Then this job: the careful pilot works the floor, turns reckless at 38 s and is caught.

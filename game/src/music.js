@@ -100,7 +100,6 @@ export function startMusic() {
   const fade = (g, v) => g.gain.setTargetAtTime(v, audio.currentTime, 0.4);
 
   return {
-    /** Called every frame with the game: sets the layers from the job's state, schedules notes ahead. */
     follow(game) {
       const run = game.run;
       const playing = game.screen === 'play';
