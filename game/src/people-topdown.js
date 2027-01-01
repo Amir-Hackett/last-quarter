@@ -248,8 +248,8 @@ export function drawHalf(ctx, x, y, { face = 0, back = face, walk = 0, moving = 
   ctx.lineWidth = Math.max(2, s * 0.05);
   ctx.stroke();
   ctx.restore();
-  ctx.strokeStyle = '#f4f8ff';
-  ctx.lineWidth = Math.max(1.5, s * 0.05);
+  ctx.strokeStyle = AMBER;
+  ctx.lineWidth = Math.max(2, s * 0.06);
   ctx.beginPath();
   ctx.ellipse(0, 0, s * 0.36, s * 0.67, f + roll, 0, Math.PI * 2);
   ctx.stroke();
