@@ -60,9 +60,9 @@ export function lateMoment(r) {
   if (r.over || r.flash > 0.02 || r.shake > 0.2 || r.patrol < 1.55 || secondsLeft(r) < 5 || p.suspicion > 0.3) return false;
   // A tall pile on the back, and the vault open behind.
   if (p.weight < 4.5 || !r.drill.open) return false;
-  // The burst of a grab, fresh: the newest money popup is a theft, up for 0.15 to 0.7 s.
+  // The burst of a grab, fresh: the newest money popup is a theft, up for 0.05 to 1.2 s.
   const burst = r.popups.filter((pp) => pp.tone === 'gold' || pp.tone === 'risk' || pp.tone === 'bank').sort((a, b) => a.age - b.age)[0];
-  if (!burst || burst.tone === 'bank' || burst.age < 0.15 || burst.age > 0.7) return false;
+  if (!burst || burst.tone === 'bank' || burst.age < 0.05 || burst.age > 1.2) return false;
   // HALF on clear floor: no wall, counter or column within 40 px.
   if (WALLS.some((w) => Math.hypot(Math.max(w.x - p.x, 0, p.x - (w.x + w.w)), Math.max(w.y - p.y, 0, p.y - (w.y + w.h))) < 40)) return false;
   // Out on the hall floor, near the middle.
@@ -83,7 +83,7 @@ export function lateMoment(r) {
   for (let i = 0; i < beams.length; i += 1) {
     for (let j = i + 1; j < beams.length; j += 1) if (conesTouch(beams[i], beams[j])) touching += 1;
   }
-  if (touching > 1) return false;
+  if (touching > 0) return false;
   // One beam about to catch HALF: its edge within 30 to 80 px of the ring, not yet on it.
   const reach = rattleRadius(p.weight);
   if (beams.some((c) => inPolygon(c, p.x, p.y) || edgeDistance(c, p.x, p.y) < reach + 30)) return false;
