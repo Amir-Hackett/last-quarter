@@ -5,7 +5,9 @@ const AMBER = '#ffb52e';
 export const CASH = '#3fd07e';
 const BONE = '#f4ecd8';
 const JACKET = '#231b16';
-const COAT = '#141e3a';
+const COAT = '#4a6cb0';
+const COAT_BACK = '#4462a4';
+const SKIN = '#e2a96a';
 /** Sizes, world px: HALF's shoulders 1.28 x 80 across (about 100), a guard's about 90. */
 export const SIZE = { half: 80, guard: 104, crew: 60 };
 const SUIT = '#9db4dc';
@@ -276,67 +278,85 @@ export function drawGuard(ctx, x, y, { heading = 0, feet = heading, look = 0, wa
   const sn = Math.sin(heading);
   ctx.save();
   ctx.translate(x - Math.cos(look) * back, y - Math.sin(look) * back);
-  ctx.fillStyle = 'rgba(4,3,2,0.4)';
-  ell(ctx, 6, 8, s * 0.5, s * 0.4, heading);
+  ctx.fillStyle = 'rgba(4,3,2,0.18)';
+  ell(ctx, 6, 8, s * 0.3, s * 0.5, heading);
   ctx.fill();
   boots(ctx, feet, dist, true, len, s * 0.18, s * 0.16, '#16161c');
+  // The coat's back swinging behind, a dark belt across it.
   const tail = Math.sin(ph - 1) * 0.25;
-  inked(ctx, () => ell(ctx, -c * s * 0.12, -sn * s * 0.12, s * 0.22, s * 0.4, heading + tail), '#222d4a', 2.5);
+  inked(ctx, () => ell(ctx, -c * s * 0.14, -sn * s * 0.14, s * 0.2, s * 0.34, heading + tail), COAT_BACK, 2.5);
+  ctx.strokeStyle = '#2a2c34';
+  ctx.lineWidth = s * 0.05;
+  ctx.beginPath();
+  ctx.ellipse(-c * s * 0.12, -sn * s * 0.12, s * 0.16, s * 0.31, heading + tail, Math.PI * 0.62, Math.PI * 1.38);
+  ctx.stroke();
   const lx = tx - x;
   const ly = ty - y;
   const side = (-sn * lx + c * ly) >= 0 ? -1 : 1;
   const sw = Math.cos(ph) * G.arm * (run ? 1.5 : 1);
   const fsx = -Math.sin(heading + roll) * side * s * 0.45;
   const fsy = Math.cos(heading + roll) * side * s * 0.45;
-  arm(ctx, [fsx, fsy], 0, [fsx + Math.cos(heading + sw) * s * 0.34, fsy + Math.sin(heading + sw) * s * 0.34], s * 0.17, COAT, '#e2a96a', false);
+  arm(ctx, [fsx, fsy], 0, [fsx + Math.cos(heading + sw) * s * 0.34, fsy + Math.sin(heading + sw) * s * 0.34], s * 0.17, COAT, SKIN, false);
   // The torch arm, its lens where the beam starts.
   const tsx = Math.sin(heading + roll) * side * s * 0.42;
   const tsy = -Math.cos(heading + roll) * side * s * 0.42;
   ctx.save();
   ctx.translate(lx, ly);
-  ctx.rotate(look);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 12);
+  g.addColorStop(0, 'rgba(255,255,240,1)');
+  g.addColorStop(0.4, 'rgba(255,230,160,0.8)');
+  g.addColorStop(1, 'rgba(255,190,80,0)');
+  ctx.fillStyle = g;
+  ell(ctx, 0, 0, 12, 12);
+  ctx.fill();
+  // The torch held out to the arm's side, its lens where the beam starts.
+  const ta = look - side * 0.7;
+  ctx.rotate(ta);
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-24, -5, 24, 10, 3); }, '#3a3a40', 2);
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-4, -7, 6, 14, 2); }, '#8a8a92', 2);
   ctx.restore();
-  arm(ctx, [tsx, tsy], 0, [lx - Math.cos(look) * 20, ly - Math.sin(look) * 20], s * 0.17, COAT, '#e2a96a', false);
-  // Coat shoulders in hard shadow, a cold light rim all round, lit red epaulettes.
-  shaded(ctx, () => ell(ctx, 0, 0, s * 0.28, s * 0.52, heading + roll), COAT, heading + roll, 3);
-  ctx.strokeStyle = '#e6eeff';
+  arm(ctx, [tsx, tsy], 0, [lx - Math.cos(ta) * 20, ly - Math.sin(ta) * 20], s * 0.17, COAT, SKIN, false);
+  // Square coat shoulders, a light rim all round, red epaulettes.
+  const sq = () => {
+    ctx.save();
+    ctx.rotate(heading + roll);
+    ctx.beginPath();
+    ctx.roundRect(-s * 0.2, -s * 0.54, s * 0.36, s * 1.08, [s * 0.06, s * 0.16, s * 0.16, s * 0.06]);
+    ctx.restore();
+  };
+  shaded(ctx, sq, COAT, heading + roll, 3, 0.18);
+  sq();
+  ctx.strokeStyle = '#eef4ff';
   ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, s * 0.3, s * 0.55, heading + roll, 0, Math.PI * 2);
   ctx.stroke();
   for (const e of [-1, 1]) {
     const ex = -Math.sin(heading + roll) * e * s * 0.38;
     const ey = Math.cos(heading + roll) * e * s * 0.38;
-    inked(ctx, () => ell(ctx, ex, ey, s * 0.12, s * 0.08, heading + roll), alarm ? '#ff3b2a' : '#e0402e', 2);
+    inked(ctx, () => ell(ctx, ex, ey, s * 0.09, s * 0.06, heading + roll), alarm ? '#ff3b2a' : '#e0402e', 2);
     ctx.fillStyle = 'rgba(255,220,200,0.8)';
     ell(ctx, ex + Math.cos(heading) * s * 0.03, ey + Math.sin(heading) * s * 0.03, s * 0.05, s * 0.025, heading + roll);
     ctx.fill();
   }
   // The cap, turned to the look first; running, the head goes ahead of the body.
   const lean = run ? s * 0.12 : 0;
-  ctx.translate(Math.cos(look) * (s * 0.04 + lean), Math.sin(look) * (s * 0.04 + lean));
+  ctx.translate(Math.cos(look) * (lean - s * 0.06), Math.sin(look) * (lean - s * 0.06));
   ctx.rotate(look);
-  inked(ctx, () => { ctx.beginPath(); ctx.ellipse(s * 0.2, 0, s * 0.15, s * 0.22, 0, -Math.PI / 2, Math.PI / 2); ctx.closePath(); }, '#06070c', 2);
-  shaded(ctx, () => ell(ctx, 0, 0, s * 0.25, s * 0.25), '#24305a', 0, 2.5, 0.45);
-  ctx.strokeStyle = '#cfe0ff';
-  ctx.lineWidth = 2;
+  // Under the peak, the chin and the tip of the nose.
+  inked(ctx, () => ell(ctx, s * 0.38, 0, s * 0.06, s * 0.1), SKIN, 2);
+  inked(ctx, () => ell(ctx, s * 0.42, 0, s * 0.04, s * 0.045), '#f0b98a', 1.5);
+  inked(ctx, () => { ctx.beginPath(); ctx.ellipse(s * 0.14, 0, s * 0.23, s * 0.26, 0, -Math.PI / 2, Math.PI / 2); ctx.closePath(); }, '#263462', 2.5);
+  // The crown, a pale band round it, a large gold badge at the front.
+  shaded(ctx, () => ell(ctx, 0, 0, s * 0.22, s * 0.22), '#3a5290', 0, 2.5, 0.3);
+  ctx.strokeStyle = '#e8eef8';
+  ctx.lineWidth = s * 0.05;
   ctx.beginPath();
-  ctx.arc(0, 0, s * 0.27, -2.2, 2.2);
+  ctx.arc(0, 0, s * 0.17, 0, Math.PI * 2);
   ctx.stroke();
-  inked(ctx, () => ell(ctx, s * 0.13, 0, s * 0.075, s * 0.065), '#ffd54a', 1.5);
+  inked(ctx, () => ell(ctx, s * 0.12, 0, s * 0.08, s * 0.075), '#ffd54a', 2);
   ctx.fillStyle = '#fffbe0';
-  ell(ctx, s * 0.15, -s * 0.02, s * 0.025, s * 0.02);
+  ell(ctx, s * 0.14, -s * 0.025, s * 0.03, s * 0.022);
   ctx.fill();
   ctx.restore();
-  const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, 16);
-  g.addColorStop(0, 'rgba(255,255,240,1)');
-  g.addColorStop(0.4, 'rgba(255,230,160,0.8)');
-  g.addColorStop(1, 'rgba(255,190,80,0)');
-  ctx.fillStyle = g;
-  ell(ctx, tx, ty, 16, 16);
-  ctx.fill();
 }
 
 /** A crew member from above: FULL kneeling at the drill in orange and a welder's visor, NEW waving. */

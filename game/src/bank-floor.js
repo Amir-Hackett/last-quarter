@@ -104,8 +104,9 @@ export const LOOT_SPOTS = [
 
 /** Guards walk loops swinging torches; the camera pans. `joins`: the patrol speed they arrive at. */
 export const GUARDS = [
-  { name: 'WARD', kind: 'patrol', speed: 62, amp: 0.7, rate: 1.0, joins: 0, route: [{ x: 370, y: 165 }, { x: 640, y: 165 }, { x: 640, y: 340 }, { x: 370, y: 340 }] },
-  { name: 'VOSS', kind: 'patrol', speed: 66, amp: 0.5, rate: 1.6, joins: 0, route: [{ x: 460, y: 480 }, { x: 460, y: 555 }, { x: 950, y: 555 }, { x: 950, y: 680 }, { x: 950, y: 555 }] },
+  // WARD and VOSS start walking away from the van (a fair first 12 s).
+  { name: 'WARD', kind: 'patrol', speed: 62, amp: 0.7, rate: 1.0, joins: 0, starts: [[1, 0.5, 1]], route: [{ x: 370, y: 165 }, { x: 640, y: 165 }, { x: 640, y: 340 }, { x: 370, y: 340 }] },
+  { name: 'VOSS', kind: 'patrol', speed: 66, amp: 0.5, rate: 1.6, joins: 0, starts: [[1, 0, 0.75]], route: [{ x: 460, y: 480 }, { x: 460, y: 555 }, { x: 950, y: 555 }, { x: 950, y: 680 }, { x: 950, y: 555 }] },
   { name: 'CAM 2', kind: 'camera', speed: 0, amp: 0.8, rate: 0.8, joins: 0, base: 0.75, route: [{ x: 336, y: 120 }] },
   { name: 'PIKE', kind: 'patrol', speed: 74, amp: 0.55, rate: 1.4, joins: 1.25, route: [{ x: 740, y: 170 }, { x: 950, y: 170 }, { x: 860, y: 330 }, { x: 860, y: 670 }, { x: 740, y: 670 }, { x: 740, y: 480 }, { x: 860, y: 480 }] },
   { name: 'KOHL', kind: 'patrol', speed: 80, amp: 0.5, rate: 1.8, joins: 1.55, route: [{ x: 480, y: 240 }, { x: 480, y: 660 }, { x: 630, y: 660 }, { x: 630, y: 480 }, { x: 480, y: 480 }] },

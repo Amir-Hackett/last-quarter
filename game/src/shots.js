@@ -36,6 +36,8 @@ export function openMoment(r) {
   const on = r.guards.filter((w) => w.active && w.arrive >= 1);
   if (on.some((a) => on.some((b) => a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 130))) return false;
   const cones = on.map((w) => conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18));
+  // No two beams overlap (no corner of one inside another).
+  if (cones.some((c, i) => cones.some((e, j) => i !== j && c.some((v, k) => k % 2 === 0 && inPolygon(e, v, c[k + 1]))))) return false;
   const b = p.back ?? p.face;
   const d = halfReach(p.weight) * 0.75;
   return cones.length >= 3 && !cones.some((c) => inPolygon(c, p.x, p.y)) && cones.some((c) => inPolygon(c, p.x - Math.cos(b) * d, p.y - Math.sin(b) * d));

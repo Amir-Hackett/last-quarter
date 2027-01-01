@@ -111,10 +111,12 @@ export function createRun(seed) {
   };
   run.rng = rngTmp;
   GUARDS.forEach((g, i) => {
-    const k = Math.floor(nextRandom(rngTmp) * g.route.length);
+    // A guard starts on one of the stretches [leg, from, to] in `starts` (anywhere if none are listed).
+    const ks = g.starts ?? g.route.map((_, j) => [j, 0, 1]);
+    const [k, u0, u1] = ks[Math.floor(nextRandom(rngTmp) * ks.length)];
     const a = g.route[k];
     const b = g.route[(k + 1) % g.route.length];
-    const u = nextRandom(rngTmp);
+    const u = u0 + (u1 - u0) * nextRandom(rngTmp);
     const look = g.kind === 'camera' ? g.base : Math.atan2(b.y - a.y, b.x - a.x);
     run.guards.push({
       name: g.name, kind: g.kind, x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, target: (k + 1) % g.route.length,

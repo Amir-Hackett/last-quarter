@@ -310,10 +310,14 @@ export function createRenderer(canvas) {
         ctx.ellipse(q.x + Math.cos(a) * 46, q.y + Math.sin(a) * 46, 48, 24, a, 0, Math.PI * 2);
         ctx.fill();
       }
+      // Saturated amber, darker and warmer than the floor; white-hot at the torch.
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = b.catching ? '#f04a30' : '#f29a2a';
+      ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+      ctx.globalCompositeOperation = 'source-over';
       const g = ctx.createRadialGradient(b.torch.x, b.torch.y, 6, b.torch.x, b.torch.y, b.range);
-      g.addColorStop(0, 'rgba(255,250,225,0.8)');
-      g.addColorStop(0.3, b.catching ? 'rgba(255,50,30,0.5)' : 'rgba(255,200,90,0.2)');
-      g.addColorStop(1, b.catching ? 'rgba(235,20,10,0.65)' : 'rgba(255,150,10,0.3)');
+      g.addColorStop(0, 'rgba(255,250,225,0.85)');
+      g.addColorStop(0.35, 'rgba(255,210,120,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, VIEW.width, VIEW.height);
       ctx.fillStyle = grain;
