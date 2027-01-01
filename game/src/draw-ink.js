@@ -386,7 +386,9 @@ export function createRenderer(canvas) {
     });
     const w = Math.max(...widths) + (burst ? 56 : 24);
     const h = lines.reduce((s, [, size]) => s + size * 1.12, 0) + (burst ? 40 : 14);
-    const spots = [[ax + gap + w / 2, ay - h * 0.55], [ax - gap - w / 2, ay - h * 0.55], [ax + w * 0.3, ay - gap * 1.7 - h / 2], [ax - w * 0.3, ay - gap * 1.7 - h / 2], [ax, ay + gap + h / 2], [ax + gap + w / 2, ay + h * 0.5], [ax - gap - w / 2, ay + h * 0.5]];
+    const spots = [];
+    // Beside the anchor first, then further out, so a clear place is nearly always found.
+    for (const g of [gap, gap + 70, gap + 150]) spots.push([ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax + w * 0.3, ay - g * 1.7 - h / 2], [ax - w * 0.3, ay - g * 1.7 - h / 2], [ax, ay + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
     const boxAt = ([cx, cy]) => {
       const x = Math.max(8, Math.min(VIEW.width - 8 - w, cx - w / 2));
       const y = Math.max(PANEL.height + 6, Math.min(VIEW.height - 6 - h, cy - h / 2));
