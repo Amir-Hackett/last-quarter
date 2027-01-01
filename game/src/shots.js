@@ -1,12 +1,11 @@
-// The screenshot scenes (?shot=title|play|end&seed=N): the real rules from a seed, piloted, so a
-// seed always gives the same frame.
+// The screenshot scenes (?shot=title|play|end&seed=N), piloted from a seed.
 import { EV_CAUGHT, STEP, createRun, stepRun, wallsOf } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
 import { coneRange, conePolygon, torchOf } from './guard-cones.js';
+import { halfReach, pileCount } from './people-topdown.js';
 
 const DECIDE_EVERY = 6;
 
-/** Play `run` forward with the careful pilot until `stop(run, events)` says so or the run ends. */
 function playUntil(run, stop, greed = 3, limitSeconds = 60) {
   let move = [0, 0];
   let frame = 0;
@@ -29,22 +28,22 @@ function inPolygon(pts, x, y) {
   return inside;
 }
 
-/** The play shot's moment: mid-dash, the bag in the air, a torch turned to it, gold in view. */
-export function dashMoment(r) {
+/** ALARM on, HALF walking under a tall pile, a beam on the bags (not on HALF), three beams out. */
+export function openMoment(r) {
   const p = r.player;
-  if (r.over || r.flash > 0.05 || p.dash <= 0 || p.trail.length < 4 || !r.drill.open) return false;
-  const bag = r.loot.find((l) => l.from && l.age > 0.08 && l.age < 0.3);
-  if (!bag || !r.loot.some((l) => l.kind === 'gold')) return false;
-  if (!r.guards.some((g) => g.visit && g.visit.bag === bag.id)) return false;
+  if (r.over || r.flash > 0.05 || r.patrol < 1.55 || p.dash > 0 || pileCount(p.weight) < 4 || !p.moving) return false;
   const walls = wallsOf(r);
-  return r.guards.some((w) => w.active && inPolygon(conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18), p.x, p.y));
+  const cones = r.guards.filter((w) => w.active && w.arrive >= 1).map((w) => conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18));
+  const b = p.back ?? p.face;
+  const d = halfReach(p.weight) * 0.75;
+  return cones.length >= 3 && !cones.some((c) => inPolygon(c, p.x, p.y)) && cones.some((c) => inPolygon(c, p.x - Math.cos(b) * d, p.y - Math.sin(b) * d));
 }
 
 /** Stage the named scene: { screen, run, t, best }. */
 export function stageShot(name, seed) {
   const run = createRun(seed);
   if (name === 'play') {
-    // The middle frame of the first stretch with the dashMoment.
+    // The middle frame of the first stretch with the openMoment.
     const greedy = (r) => carefulMove(r, 5);
     const probe = createRun(seed);
     let first = -1;
@@ -52,7 +51,7 @@ export function stageShot(name, seed) {
     let frames = 0;
     playUntil(probe, (r) => {
       frames += 1;
-      if (dashMoment(r)) {
+      if (openMoment(r)) {
         if (first < 0) first = frames;
         pick = Math.round((first + frames) / 2);
         return false;
