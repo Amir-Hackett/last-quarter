@@ -18,7 +18,7 @@ export function toScreen(x, y) {
   return [FLOOR_VIEW.x + x * FLOOR_VIEW.scale, FLOOR_VIEW.y + (y - FIELD.top) * FLOOR_VIEW.scale];
 }
 /** Where HALF's body may stand: low enough that the tallest pile clears the panel, high enough that the feet stay on the screen. */
-export const WALKABLE = { top: 168, bottom: 666 };
+export const WALKABLE = { top: 190, bottom: 666 };
 
 /** The van's open back doors: carry bags in here and they are banked. */
 export const VAN = { x: 236, y: 412, r: 78 };

@@ -10,6 +10,8 @@ const AMBER = '#ffb52e';
 /** Cash is the one green thing in the game. */
 export const CASH = '#3fd07e';
 const CANVAS = '#c79d5e';
+/** The guards' coat: a steel blue, a grey of its own between the black thief, the walls and the floor. */
+const COAT = '#3e5684';
 
 function ell(ctx, x, y, rx, ry) {
   ctx.beginPath();
@@ -211,7 +213,7 @@ export function drawGuard(ctx, x, y, h, { heading = 0, look = 0, walk = 0, tx = 
   // The torch arm behind the body when it points away.
   const torchArm = () => {
     const sx = Math.sign(lx || fx) * 20;
-    limb(ctx, sx, -24, lx, ly, 9, '#1f2742');
+    limb(ctx, sx, -24, lx, ly, 9, COAT);
     ctx.save();
     ctx.translate(lx, ly);
     ctx.rotate(look);
@@ -223,7 +225,7 @@ export function drawGuard(ctx, x, y, h, { heading = 0, look = 0, walk = 0, tx = 
   legs(ctx, walk, true, '#141a2c', '#060606', 9);
   // The long coat, broad in the shoulder, belted, flaring at the hem.
   const coat = () => poly(ctx, [[-25, -34], [25, -34], [27, -6], [24, 28], [-24, 28], [-27, -6]]);
-  inked(ctx, coat, '#1f2742', 3);
+  inked(ctx, coat, COAT, 3);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   poly(ctx, [[-fx * 25, -34], [-fx * 4, -34], [-fx * 6, 28], [-fx * 24, 28], [-fx * 27, -6]]);
   ctx.fill();
@@ -245,7 +247,7 @@ export function drawGuard(ctx, x, y, h, { heading = 0, look = 0, walk = 0, tx = 
   // The free arm swinging at the side.
   const sw = Math.sin(walk * 2) * 7;
   const free = -Math.sign(lx || fx);
-  limb(ctx, free * 22, -26, free * 27, 4 + sw, 9, '#1f2742');
+  limb(ctx, free * 22, -26, free * 27, 4 + sw, 9, COAT);
   inked(ctx, () => ell(ctx, free * 27, 6 + sw, 5.5, 5.5), '#141414', 2);
   // Head: the face lit hard from below, square jaw, brow in the cap's shadow.
   const hx = fx * 2;

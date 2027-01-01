@@ -174,6 +174,12 @@ function carriedValue(player) {
  * in view, so no one can catch HALF without having been on the screen for a second first.
  */
 export const ARRIVE_SECONDS = 1;
+/**
+ * How far apart two guards keep, as the half-axes of an ellipse round each one's feet: a drawn
+ * body's width across, and most of a body's height up and down (people stand tall on the plan, so
+ * one a little behind another would merge with it).
+ */
+export const GUARD_GAP = { x: 64, y: 118 };
 export function canSee(guard) {
   return guard.active && guard.arrive >= 1;
 }
@@ -205,6 +211,17 @@ function moveGuards(run, dt) {
     const dy = goal.y - w.y;
     const d = Math.hypot(dx, dy);
     const stepLen = def.speed * speedUp * dt;
+    // Keep a body's width between guards: a step that would close on a guard earlier in the
+    // list waits (the torch keeps sweeping). The first guard never waits, so none wait forever.
+    const nx = w.x + (dx / (d || 1)) * Math.min(d, stepLen);
+    const ny = w.y + (dy / (d || 1)) * Math.min(d, stepLen);
+    const apart = (o, x, y) => ((o.x - x) / GUARD_GAP.x) ** 2 + ((o.y - y) / GUARD_GAP.y) ** 2;
+    const blocked = run.guards.some((o, j) => j < i && o.active && o.kind !== 'camera' && apart(o, nx, ny) < 1 && apart(o, nx, ny) < apart(o, w.x, w.y));
+    if (blocked) {
+      w.phase += def.rate * speedUp * dt;
+      w.look = w.heading + def.amp * Math.sin(w.phase);
+      return;
+    }
     if (d <= stepLen) {
       w.x = goal.x;
       w.y = goal.y;

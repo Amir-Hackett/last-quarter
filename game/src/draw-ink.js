@@ -11,18 +11,19 @@ import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, se
 const FONT = '"Arial Black", "Arial Bold", Impact, "Helvetica Neue", sans-serif';
 const TILE = 80;
 /** How tall the people stand on the floor plan (HALF a little taller, so the pile reads). */
-export const HEIGHTS = { half: 128, guard: 118, crew: 100 };
+export const HEIGHTS = { half: 160, guard: 148, crew: 124 };
 const STAGE_COLOR = { QUIET: '#ffd45e', SUSPICIOUS: '#ffab2e', ALARM: '#ff7a22', 'FULL RESPONSE': '#ff3b2a' };
 
 /**
- * The floor's areas, each its own quiet tone (dark at night, cream and amber under a beam): the
- * banking hall, the tellers' side of the counter, the loading bay open to the night, the vault room.
+ * The floor's areas, each its own quiet tone: a clear, cool middle grey under the night lights
+ * (so amber cones, green cash, the black thief and the blue coats all stand off it), warm cream
+ * under a beam. The banking hall, the tellers' side of the counter, the loading bay, the vault room.
  */
 const AREAS = [
-  { x: 0, y: FIELD.top, w: 1280, h: 616, dark: ['#2e241c', '#2a2019'], lit: ['#f6d48c', '#f0ca7e'] },
-  { x: 318, y: FIELD.top, w: 762, h: 110, dark: ['#36251d', '#311f19'], lit: ['#f8c98e', '#f2c084'] },
-  { x: 0, y: FIELD.top, w: 292, h: 616, dark: ['#1b2130', '#181d2b'], lit: ['#eadabb', '#e3d2b2'] },
-  { x: 1110, y: FIELD.top, w: 170, h: 616, dark: ['#26262b', '#232328'], lit: ['#ebdfc6', '#e4d8be'] },
+  { x: 0, y: FIELD.top, w: 1280, h: 616, dark: ['#8d97a3', '#86909c'], lit: ['#fff0c4', '#fbe8b4'] },
+  { x: 318, y: FIELD.top, w: 762, h: 110, dark: ['#9a968f', '#938f88'], lit: ['#fff0c8', '#fbe9ba'] },
+  { x: 0, y: FIELD.top, w: 292, h: 616, dark: ['#7a8799', '#748193'], lit: ['#fdf0d0', '#f7e8c4'] },
+  { x: 1110, y: FIELD.top, w: 170, h: 616, dark: ['#a0a1a8', '#999aa1'], lit: ['#fff2d4', '#fbecc8'] },
 ];
 
 /** The floor: each area's tiles in its own tone, hazard paint on the bay's shutter line. */
@@ -39,7 +40,7 @@ function floorTiles(ctx, lit) {
         ctx.fillRect(x, y, TILE, TILE);
       }
     }
-    ctx.strokeStyle = lit ? 'rgba(120,60,10,0.3)' : 'rgba(0,0,0,0.35)';
+    ctx.strokeStyle = lit ? 'rgba(150,90,20,0.25)' : 'rgba(30,40,56,0.3)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = a.x; x <= a.x + a.w; x += TILE) {
@@ -103,10 +104,11 @@ function halftone(ctx, w, h, color, step, size) {
 /** A wall block: heavy ink, a lit top edge; the teller counter gets a wooden top. */
 function wallBlock(ctx, w, lit) {
   const counter = w.h === 40 && w.w > 300;
-  ctx.fillStyle = counter ? (lit ? '#7a5a3a' : '#3a2618') : lit ? '#5a4a3a' : '#0f0b09';
+  ctx.fillStyle = counter ? (lit ? '#7a5a3a' : '#4a3222') : lit ? '#6a5a4a' : '#38332f';
   ctx.fillRect(w.x, w.y, w.w, w.h);
-  ctx.fillStyle = counter ? (lit ? '#c99a5e' : '#6a4426') : lit ? '#9a7a54' : '#3a2a1e';
-  ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(10, w.h - 8));
+  // The lit top edge.
+  ctx.fillStyle = counter ? (lit ? '#e0b070' : '#b8875a') : lit ? '#c8a878' : '#9a8e80';
+  ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(9, w.h - 8));
   ctx.strokeStyle = INK;
   ctx.lineWidth = 6;
   ctx.strokeRect(w.x, w.y, w.w, w.h);
@@ -133,10 +135,10 @@ function makeLayer(lit) {
   ctx.beginPath();
   ctx.rect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
   ctx.clip();
-  halftone(ctx, c.width, c.height, lit ? 'rgba(255,248,215,0.25)' : 'rgba(0,0,0,0.25)', lit ? 11 : 9, lit ? 2.4 : 2.1);
+  halftone(ctx, c.width, c.height, lit ? 'rgba(255,255,240,0.3)' : 'rgba(20,30,45,0.07)', lit ? 11 : 9, lit ? 2.4 : 2.1);
   ctx.restore();
   // Every wall throws a hard, angular shadow down and to the right.
-  ctx.fillStyle = lit ? 'rgba(90,40,4,0.45)' : 'rgba(0,0,0,0.5)';
+  ctx.fillStyle = lit ? 'rgba(120,70,10,0.3)' : 'rgba(25,32,46,0.32)';
   for (const w of WALLS) {
     const d = 34;
     ctx.beginPath();
@@ -157,14 +159,12 @@ function makeLayer(lit) {
   ctx.fillRect(14, FIELD.top, 6, VIEW.height - FIELD.top);
   if (!lit) {
     backWall(ctx);
-    // The areas named on the floor, quiet, in the paint's own tone.
-    ctx.font = `900 30px ${FONT}`;
+    // The areas named on the floor in dark stencil paint, readable but quiet.
+    ctx.font = `900 28px ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(255,190,90,0.16)';
-    ctx.fillText('VAULT', 1195, 700);
-    ctx.fillText('TELLERS', 700, 200);
-    ctx.fillStyle = 'rgba(140,170,230,0.2)';
-    ctx.fillText('LOADING BAY', 150, 700);
+    ctx.fillStyle = 'rgba(28,36,50,0.5)';
+    ctx.fillText('VAULT', 1195, 706);
+    ctx.fillText('LOADING BAY', 150, 706);
   }
   return c;
 }
@@ -253,64 +253,48 @@ export function createRenderer(canvas) {
   const lit = makeLayer(true);
   const withOutline = (x, y, s, filter, draw) => withOutlineOn(ctx, x, y, s, filter, draw);
 
-  /** One cone: where it may sweep (dashed), the lit wedge that catches, its ink edge. */
-  function drawBeam(run, w, i, walls) {
-    const def = GUARDS[i];
-    const range = coneRange(run.patrol, w.kind);
-    const swarm = run.stage === 'FULL RESPONSE' || run.stage === 'ALARM';
-    // Every cone starts at the torch in the guard's hand (or the camera's lens), as it catches.
-    const torch = torchOf(w);
-    ctx.save();
-    // A guard coming on shift fades in; the cone is faint until it can catch (canSee).
-    ctx.globalAlpha = canSee(w) ? 1 : w.arrive * 0.5;
-    // Where the cone is about to sweep: the whole arc it swings through.
-    const span = def.amp + CONE.halfAngle;
-    const centre = def.kind === 'camera' ? def.base : w.heading;
-    ctx.setLineDash([10, 12]);
-    ctx.strokeStyle = swarm ? 'rgba(255,150,120,0.4)' : 'rgba(255,230,170,0.35)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(torch.x, torch.y, range, centre - span, centre + span);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const pts = conePolygon(torch, range, walls);
-    ctx.save();
-    polyPath(ctx, pts);
-    ctx.clip();
-    ctx.drawImage(lit, 0, 0);
-    drawDynamic(run, true);
-    const g = ctx.createRadialGradient(torch.x, torch.y, 10, torch.x, torch.y, range);
-    g.addColorStop(0, swarm ? 'rgba(255,240,200,0.7)' : 'rgba(255,250,225,0.75)');
-    g.addColorStop(0.6, swarm ? 'rgba(255,110,60,0.22)' : 'rgba(255,215,120,0.15)');
-    g.addColorStop(1, swarm ? 'rgba(255,60,30,0.35)' : 'rgba(255,190,80,0.05)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, VIEW.width, VIEW.height);
-    // The cover's halftone screen inside the light: dots that grow toward the cone's far edge.
-    ctx.fillStyle = swarm ? 'rgba(150,30,10,0.28)' : 'rgba(150,90,10,0.24)';
-    const step = 14;
-    const x0 = Math.floor((torch.x - range) / step) * step;
-    const y0 = Math.floor((torch.y - range) / step) * step;
-    ctx.beginPath();
-    for (let gy = y0; gy <= torch.y + range; gy += step) {
-      for (let gx = x0 + ((gy / step) % 2 ? step / 2 : 0); gx <= torch.x + range; gx += step) {
-        const d = Math.hypot(gx - torch.x, gy - torch.y) / range;
-        if (d > 1 || d < 0.3) continue;
-        const r = 1 + 3.2 * (d - 0.3);
-        ctx.moveTo(gx + r, gy);
-        ctx.arc(gx, gy, r, 0, Math.PI * 2);
-      }
+  /**
+   * The torch beams: every wedge's light first, then every edge on top, so two beams that cross
+   * stay two beams. Each is exactly the shape that catches (conePolygon, cut where a wall cuts it):
+   * white-hot at the lamp, amber toward its rounded far end, red only while it is catching HALF.
+   */
+  function drawBeams(run, walls) {
+    const beams = [];
+    run.guards.forEach((w, i) => {
+      if (!w.active) return;
+      const torch = torchOf(w);
+      const range = coneRange(run.patrol, w.kind);
+      beams.push({ w, torch, range, pts: conePolygon(torch, range, walls, 96), catching: run.player.seenBy === i, alpha: canSee(w) ? 1 : w.arrive * 0.5 });
+    });
+    cones = beams.map((b) => b.pts.flatMap((v, k) => (k % 2 ? [] : toScreen(v, b.pts[k + 1]))));
+    for (const b of beams) {
+      ctx.save();
+      ctx.globalAlpha = b.alpha;
+      polyPath(ctx, b.pts);
+      ctx.clip();
+      ctx.drawImage(lit, 0, 0);
+      drawDynamic(run, true);
+      const g = ctx.createRadialGradient(b.torch.x, b.torch.y, 6, b.torch.x, b.torch.y, b.range);
+      g.addColorStop(0, 'rgba(255,255,250,0.85)');
+      g.addColorStop(0.35, b.catching ? 'rgba(255,170,140,0.35)' : 'rgba(255,236,170,0.3)');
+      g.addColorStop(1, b.catching ? 'rgba(255,60,40,0.45)' : 'rgba(255,176,40,0.32)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+      ctx.restore();
     }
-    ctx.fill();
-    ctx.restore();
-    polyPath(ctx, pts);
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 5;
-    ctx.lineJoin = 'round';
-    ctx.stroke();
-    ctx.strokeStyle = swarm ? '#ff6a3a' : '#ffc23a';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.restore();
+    for (const b of beams) {
+      ctx.save();
+      ctx.globalAlpha = b.alpha;
+      ctx.lineJoin = 'round';
+      polyPath(ctx, b.pts);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = b.catching ? '#ff3b2a' : '#ffb21e';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   /** What changes on the floor during a run: the shutter coming down, the vault door, its drill. */
@@ -336,9 +320,12 @@ export function createRenderer(canvas) {
   function castOf(run, t) {
     const cast = [];
     // NEW keeps to the dark corner of the bay until the getaway, then waves HALF in at the van.
-    const waving = secondsLeft(run) <= 10;
-    const crescent = waving ? { x: 214, y: 500 } : { x: 96, y: 200 };
-    cast.push({ x: crescent.x, y: crescent.y, h: HEIGHTS.crew, draw: () => drawCrew(ctx, crescent.x, crescent.y, HEIGHTS.crew, { phase: 'crescent', fx: 1, wave: waving ? t : 0 }) });
+    // NEW, the driver, stays at the wheel (drawn in the van's cab) until the last ten seconds,
+    // then jumps down at the van's doors and waves HALF in.
+    if (secondsLeft(run) <= 10) {
+      const crescent = { x: 214, y: 540 };
+      cast.push({ x: crescent.x, y: crescent.y, h: HEIGHTS.crew, draw: () => drawCrew(ctx, crescent.x, crescent.y, HEIGHTS.crew, { phase: 'crescent', fx: 1, wave: t }) });
+    }
     // FULL kneels at the drill on the vault door (or loads the vault once it is open).
     const full = run.drill.open ? { x: 1150, y: 330 } : { x: 952, y: 380 };
     cast.push({ x: full.x, y: full.y, h: HEIGHTS.crew, draw: () => drawCrew(ctx, full.x, full.y, HEIGHTS.crew, { phase: 'full', fx: 1, kneel: !run.drill.open }) });
@@ -363,6 +350,16 @@ export function createRenderer(canvas) {
 
   /** What the last drawn frame put where on the screen: people's boxes and every placed word (for the tests). */
   let layout = null;
+  /** This frame's beams in screen space (flat [x, y, ...] polygons), for keeping words off them. */
+  let cones = [];
+  /** Is the screen point (x, y) inside the flat polygon `pts`? */
+  function inside(pts, x, y) {
+    let hit = false;
+    for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+      if ((pts[i + 1] > y) !== (pts[j + 1] > y) && x < ((pts[j] - pts[i]) * (y - pts[i + 1])) / (pts[j + 1] - pts[i + 1]) + pts[i]) hit = !hit;
+    }
+    return hit;
+  }
 
   /** The screen box a standing person fills, head (or HALF's pile) to feet. */
   function personBox(c) {
@@ -384,17 +381,24 @@ export function createRenderer(canvas) {
       const m = measure(ctx, text, size);
       return m.actualBoundingBoxLeft + m.actualBoundingBoxRight + size * 0.3;
     });
-    const w = Math.max(...widths) + (burst ? 56 : 24);
-    const h = lines.reduce((s, [, size]) => s + size * 1.12, 0) + (burst ? 40 : 14);
+    const w = Math.max(...widths) + (burst ? 34 : 24);
+    const h = lines.reduce((s, [, size]) => s + size * 1.12, 0) + (burst ? 24 : 14);
     const spots = [];
-    // Beside the anchor first, then further out, so a clear place is nearly always found.
-    for (const g of [gap, gap + 70, gap + 150]) spots.push([ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax + w * 0.3, ay - g * 1.7 - h / 2], [ax - w * 0.3, ay - g * 1.7 - h / 2], [ax, ay + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
+    // Just above the anchor first, then up and to the sides, then beside, then further out, so a
+    // clear place is nearly always found.
+    for (const g of [gap, gap + 60, gap + 140]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
     const boxAt = ([cx, cy]) => {
       const x = Math.max(8, Math.min(VIEW.width - 8 - w, cx - w / 2));
       const y = Math.max(PANEL.height + 6, Math.min(VIEW.height - 6 - h, cy - h / 2));
       return { x, y, w, h };
     };
-    const cost = (b) => people.reduce((s, q) => s + overlap(b, q), 0) + placed.reduce((s, q) => s + overlap(b, q), 0);
+    // A word on a cone costs as much as a word on a person: sample the box against every beam.
+    const onCones = (b) => {
+      let n = 0;
+      for (let i = 0; i <= 4; i += 1) for (let j = 0; j <= 2; j += 1) if (cones.some((c) => inside(c, b.x + (b.w * i) / 4, b.y + (b.h * j) / 2))) n += 1;
+      return (n * b.w * b.h) / 15;
+    };
+    const cost = (b) => people.reduce((s, q) => s + overlap(b, q), 0) + placed.reduce((s, q) => s + overlap(b, q), 0) + onCones(b);
     let best = null;
     let bestCost = Infinity;
     const order = sticky && sticky.side !== undefined ? [sticky.side, ...spots.keys()] : [...spots.keys()];
@@ -486,7 +490,7 @@ export function createRenderer(canvas) {
     outlinedText(ctx, 'EXIT', VAN.x - 115, ey + 12, 38, INK, { align: 'center', width: 0.1 });
     ctx.restore();
     const walls = wallsOf(run);
-    run.guards.forEach((w, i) => { if (w.active) drawBeam(run, w, i, walls); });
+    drawBeams(run, walls);
     drawDrill(ctx, DRILL.x, DRILL.y, 34, run.drill.progress, run.drill.jammed, run.drill.kick / DRILL.kickSeconds, t);
     if (run.drill.jammed) {
       // The jam, plain at the drill: a red ring round where to stand, pulsing.
@@ -503,7 +507,7 @@ export function createRenderer(canvas) {
     {
       const dim = ctx.createRadialGradient(p.x, p.y, 120, p.x, p.y, 320);
       dim.addColorStop(0, 'rgba(0,0,0,0)');
-      dim.addColorStop(1, 'rgba(0,0,0,0.22)');
+      dim.addColorStop(1, 'rgba(20,28,40,0.1)');
       ctx.fillStyle = dim;
       ctx.fillRect(-40, FIELD.top, VIEW.width + 80, VIEW.height - FIELD.top);
     }
@@ -575,10 +579,12 @@ export function createRenderer(canvas) {
       const big = pp.tone === 'risk' || pp.tone === 'bank' || pp.tone === 'gold';
       const fill = pp.tone === 'risk' ? '#ffe36b' : pp.tone === 'bank' ? GOLD : pp.tone === 'close' ? '#ff8a6b' : pp.tone === 'gold' ? '#fff1c0' : GOLD;
       const [first, second] = pp.text.split('|');
-      const lines = [[first, big ? 52 : 32, fill], ...(second ? [[second, 24, PAPER]] : [])];
-      // Grabs and close calls sit beside HALF; banking beside the van; the drill and vault at the vault.
-      const at = pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'close' ? toScreen(p.x, p.y) : toScreen(pp.x, pp.y);
-      placeWords(lines, at, 64 + pp.age * 30, people, placed, Math.max(0, Math.min(1, 2.2 - pp.age * 1.4)), false, big, pp);
+      const lines = [[first, big ? 34 : 26, fill], ...(second ? [[second, 17, PAPER]] : [])];
+      // Grabs and close calls sit just above HALF's head (or pile); banking by the van; the drill
+      // and vault at the vault. Small, and never on a cone or a person.
+      const hb = people[cast.findIndex((c) => c.half)];
+      const at = pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'close' ? [hb.x + hb.w / 2, hb.y] : toScreen(pp.x, pp.y);
+      placeWords(lines, at, 8 + pp.age * 16, people, placed, Math.max(0, Math.min(1, 2.2 - pp.age * 1.4)), false, big, pp);
     }
     layout = { people, words: placed, half: people[cast.findIndex((c) => c.half)] };
     // ALARM and up, red spills in at the edges; in the last ten seconds it throbs.
@@ -601,7 +607,22 @@ export function createRenderer(canvas) {
   /** The HUD band: $ IN THE VAN and what's in the bags, the clock, PATROL xN.NN with its named stage. */
   function drawHud(run, best, t) {
     // The controls, for the first seconds of a job, low on the floor and clear of everyone.
-    if (run.time < 4 && layout) placeWords([['ARROWS / WASD sneak  ·  bags go in the van  ·  M mute', 24, PAPER]], [640, 690], 0, layout.people, layout.words, Math.min(1, 4 - run.time), true);
+    // One fixed place, low in the middle of the floor, away from where HALF starts.
+    if (run.time < 4 && layout) {
+      const text = 'ARROWS / WASD sneak  ·  bags go in the van  ·  M mute';
+      const m = measure(ctx, text, 22);
+      const bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 28;
+      const box = { x: 640 - bw / 2, y: 672, w: bw, h: 40 };
+      layout.words.push(box);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, 4 - run.time);
+      ctx.fillStyle = 'rgba(14,9,6,0.88)';
+      ctx.beginPath();
+      ctx.roundRect(box.x, box.y, box.w, box.h, 10);
+      ctx.fill();
+      outlinedText(ctx, text, 640, 700, 22, PAPER, { align: 'center', width: 0.1 });
+      ctx.restore();
+    }
     const H = PANEL.height;
     ctx.fillStyle = INK;
     ctx.fillRect(0, 0, VIEW.width, H);
