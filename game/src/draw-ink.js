@@ -505,7 +505,7 @@ export function createRenderer(canvas) {
     const w = Math.max(...widths) + (burst ? 34 : 24);
     const h = lines.reduce((s, [, size]) => s + size * 1.12, 0) + (burst ? 24 : 14);
     const spots = [];
-    for (const g of [gap, gap + 60, gap + 140, gap + 220]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + tall + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
+    for (const g of [gap, gap + 60, gap + 140, gap + 220, gap + 320]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + tall + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
     const boxAt = ([cx, cy]) => {
       const x = Math.max(8, Math.min(VIEW.width - 8 - w, cx - w / 2));
       const y = Math.max(PANEL.height + 6, Math.min(VIEW.height - 6 - h, cy - h / 2));
@@ -518,7 +518,8 @@ export function createRenderer(canvas) {
       return (n * b.w * b.h) / 15;
     };
     // People first (a word on a person hides the game), then other words, then cones.
-    const cost = (b) => people.reduce((s, q) => s + overlap(b, q) * 40, 0) + placed.reduce((s, q) => s + overlap(b, q) * 40, 0) + onCones(b);
+    const onPeople = (b) => people.reduce((s, q) => s + (overlap(b, q) && 1e7 + overlap(b, q)), 0);
+    const cost = (b) => onPeople(b) + placed.reduce((s, q) => s + overlap(b, q) * 40, 0) + onCones(b);
     let best = null;
     let bestCost = Infinity;
     const keys = beside ? [3, 4, ...spots.keys()] : [...spots.keys()];
@@ -533,7 +534,10 @@ export function createRenderer(canvas) {
       if (c === 0) break;
     }
     if (sticky) sticky.side = best.side;
-    for (const q of placed) if (overlap(best, q)) best.y = best.y > q.y ? q.y + q.h + 2 : q.y - h - 2;
+    for (const q of placed) {
+      const y = best.y > q.y ? q.y + q.h + 2 : q.y - h - 2;
+      if (overlap(best, q) && !onPeople({ ...best, y })) best.y = y;
+    }
     placed.push(best);
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
@@ -724,8 +728,8 @@ export function createRenderer(canvas) {
     }
     ctx.restore();
     const people = cast.map((c) => personBox(c));
-    // Words keep 10 px off HALF.
-    const room = people.map((b, i) => (cast[i].half ? { x: b.x - 10, y: b.y - 10, w: b.w + 20, h: b.h + 20 } : b));
+    // Words keep 16 px off HALF and the bags.
+    const room = people.map((b, i) => (cast[i].half ? { x: b.x - 16, y: b.y - 16, w: b.w + 32, h: b.h + 32 } : b));
     const placed = [];
     // The drill's state, at the drill: its bore as a plate, or JAMMED with what to do.
     if (!run.drill.open) {
