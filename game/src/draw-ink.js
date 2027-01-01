@@ -20,6 +20,7 @@ const ROOM_FLOOR = [
   ['#27343c', '#222e35', 'plate', 64],
 ];
 const WARM = '#ffcf78';
+const SOLID = [[322, 112, 358, 34], [30, 640, 70, 60], [106, 660, 56, 44], [326, 470, 20, 120], [730, 200, 110, 54], [900, 112, 96, 20], [958, 420, 42, 200], [705, 684, 250, 30], [800, 560, 90, 44], [1236, 150, 30, 120], [1236, 520, 30, 120]];
 const mix = (c, d, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(d.slice(i, i + 2), 16) * k)).join(',')})`;
 
 function floorRooms(ctx, lit) {
@@ -391,8 +392,15 @@ export function createRenderer(canvas) {
       ctx.clip();
       ctx.drawImage(lit, 0, 0);
       drawDynamic(run, true);
-      // Everyone in the beam throws a hard shadow away from the torch.
+      // Counters, desks and everyone in the beam throw hard shadows away from the torch.
       ctx.fillStyle = 'rgba(12,6,2,0.6)';
+      ctx.beginPath();
+      for (const [x, y, w, h] of SOLID) {
+        const a = Math.atan2(y + h / 2 - b.torch.y, x + w / 2 - b.torch.x);
+        for (let k = 1; k < 7; k += 1) ctx.rect(x + Math.cos(a) * k * 7, y + Math.sin(a) * k * 7, w, h);
+      }
+      ctx.fill();
+      furniture(ctx, true);
       for (const q of [run.player, ...run.guards.filter((g) => g.active && g.kind !== 'camera' && g !== b.w)]) {
         const a = Math.atan2(q.y - b.torch.y, q.x - b.torch.x);
         ctx.beginPath();

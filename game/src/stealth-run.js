@@ -344,7 +344,6 @@ function moveGuards(run, dt, walls, events) {
     w.heading = turnTo(w.heading, Math.atan2(dy, dx), dt * 6 * speedUp);
     w.feet = turnTo(w.feet ?? w.heading, w.heading, dt * 4 * speedUp);
     w.phase += def.rate * speedUp * dt;
-    // Going to a noise the torch stays on the spot; on the beat it sweeps about the way ahead.
     if (w.chase) return;
     if (w.visit && !w.visit.loiter) w.look = Math.atan2(w.visit.y - w.y, w.visit.x - w.x) + 0.3 * Math.sin(w.phase * 1.6);
     else w.look = w.heading + def.amp * Math.sin(w.phase);
@@ -421,7 +420,6 @@ function movePlayer(run, dx, dy, dt, walls, dash, events) {
     p.trail.push([p.x, p.y]);
     p.facing = Math.atan2(p.dy, p.dx);
     p.moving = true;
-    // For the drawing: a short skid to land on.
     if (p.dash <= 0) p.skid = 0.15;
     // Through a beam: the frame holds a moment.
     if (nearBeam(run, p.x, p.y, PLAYER.radius, walls) && !p.thru) {
@@ -440,7 +438,7 @@ function movePlayer(run, dx, dy, dt, walls, dash, events) {
       p.facing = Math.atan2(dy, dx);
     }
   }
-  // For the drawing only: the body turns in about a tenth of a second; the bags follow late.
+  // Drawing only: the body turns fast, the bags follow late.
   p.face = turnTo(p.face, p.facing, dt * 14);
   p.back = turnTo(p.back ?? p.face, p.face, dt * 5);
   pushOut(p, PLAYER.radius, walls);
@@ -628,12 +626,10 @@ export function stepRun(run, dx, dy, dt = STEP, dash = false) {
   return events.value;
 }
 
-/** Seconds left on the 60-second clock. */
 export function secondsLeft(run) {
   return Math.max(0, RUN_SECONDS - run.time);
 }
 
-/** The haul being carried, not yet banked. */
 export function carrying(run) {
   return carriedValue(run.player);
 }

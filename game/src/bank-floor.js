@@ -1,5 +1,4 @@
-// The bank floor from above, six rooms, each with two or more doors. Walls are rectangles
-// {x, y, w, h} that stop people and beams.
+// The bank floor from above: six rooms; walls {x, y, w, h} stop people and beams.
 
 export const VIEW = { width: 1280, height: 720 };
 export const FIELD = { left: 0, top: 104, right: 1280, bottom: 720 };
@@ -37,7 +36,6 @@ export const DOORS = [
 ];
 export const DOOR_WIDTH = 120;
 const T = 22;
-/** The walls between the rooms, each with its doors left open. */
 export const WALLS = [
   { x: 300, y: 104, w: T, h: 66 }, { x: 300, y: 290, w: T, h: 250 }, { x: 300, y: 660, w: T, h: 60 },
   { x: 322, y: 392, w: 98, h: T }, { x: 540, y: 392, w: 260, h: T }, { x: 920, y: 392, w: 80, h: T },
@@ -96,7 +94,6 @@ export function nextWaypoint(p, goal, open) {
   return through || Math.hypot(near.x - p.x, near.y - p.y) <= 6 ? side(at) : near;
 }
 
-/** The loot's places, room by room; the far rooms pay most. */
 export const LOOT_SPOTS = [
   { x: 390, y: 170, kind: 'cash' }, { x: 560, y: 170, kind: 'cash' }, { x: 620, y: 330, kind: 'cash' },
   { x: 400, y: 660, kind: 'cash' }, { x: 610, y: 470, kind: 'cash' }, { x: 560, y: 668, kind: 'duffel' },
