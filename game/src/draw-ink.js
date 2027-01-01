@@ -12,16 +12,16 @@ const STAGE_COLOR = { QUIET: '#ffd45e', SUSPICIOUS: '#ffab2e', ALARM: '#ff7a22',
 
 /** Each room's inked floor, deep blue-green: [tone 1, tone 2, pattern, tile size]. */
 const ROOM_FLOOR = [
-  ['#1c2a2e', '#18252a', 'slab', 80],
-  ['#243432', '#1f2d2c', 'plank', 26],
-  ['#22343a', '#1a2a30', 'check', 54],
-  ['#1d2b36', '#1a2731', 'carpet', 40],
-  ['#1f3033', '#1b2a2e', 'tile', 32],
-  ['#27343c', '#222e35', 'plate', 64],
+  ['#7c8c8a', '#788886', 'slab', 80],
+  ['#869686', '#829282', 'plank', 26],
+  ['#8ea0a0', '#889a9a', 'check', 54],
+  ['#8492a0', '#808e9c', 'carpet', 40],
+  ['#849e98', '#809a94', 'tile', 32],
+  ['#8a969c', '#869298', 'plate', 64],
 ];
 const WARM = '#ffcf78';
 const SOLID = [[322, 112, 358, 34], [30, 640, 70, 60], [106, 660, 56, 44], [326, 470, 20, 120], [730, 200, 110, 54], [900, 112, 96, 20], [958, 420, 42, 200], [705, 684, 250, 30], [800, 560, 90, 44], [1236, 150, 30, 120], [1236, 520, 30, 120]];
-const mix = (c, d, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(d.slice(i, i + 2), 16) * k)).join(',')})`;
+const mix = (c, d, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(d.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 
 function floorRooms(ctx, lit) {
   ROOMS.forEach((r, n) => {
@@ -35,7 +35,7 @@ function floorRooms(ctx, lit) {
     ctx.fillStyle = c1;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = c2;
-    ctx.strokeStyle = lit ? 'rgba(150,90,20,0.35)' : 'rgba(140,210,200,0.09)';
+    ctx.strokeStyle = lit ? 'rgba(150,90,20,0.2)' : 'rgba(20,40,40,0.1)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let y = r.y, j = 0; y < r.y + r.h; y += s, j += 1) {
@@ -46,40 +46,18 @@ function floorRooms(ctx, lit) {
     }
     ctx.stroke();
     if (kind === 'carpet') {
-      ctx.strokeStyle = lit ? '#e0b060' : '#3c4f5e';
+      ctx.strokeStyle = lit ? 'rgba(224,176,96,0.5)' : 'rgba(40,60,80,0.15)';
       ctx.lineWidth = 8;
       ctx.strokeRect(r.x + 34, r.y + 34, r.w - 68, r.h - 68);
     }
-    if (kind === 'check') {
-      // Marble diamonds set in the squares.
-      ctx.fillStyle = lit ? 'rgba(255,250,230,0.35)' : 'rgba(150,200,200,0.07)';
-      for (let y = r.y; y < r.y + r.h; y += s) for (let x = r.x; x < r.x + r.w; x += s) {
-        polyPath(ctx, [x + s / 2, y + 6, x + s - 6, y + s / 2, x + s / 2, y + s - 6, x + 6, y + s / 2]);
-        ctx.fill();
-      }
-    }
     if (kind === 'plate') {
-      ctx.fillStyle = lit ? '#c9a95a' : '#56606c';
-      for (let y = r.y + 8; y < r.y + r.h; y += s) for (let x = r.x + 8; x < r.x + r.w; x += s) for (const [dx, dy] of [[0, 0], [s - 20, 0], [0, s - 20], [s - 20, s - 20]]) ctx.fillRect(x + dx, y + dy, 4, 4);
-    }
-    if (kind === 'slab') {
-      // Oil stains, and the hazard chevrons along the bay's edge.
-      ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      for (const [x, y, rr] of [[90, 250, 30], [200, 620, 40], [60, 520, 22]]) {
-        ctx.beginPath();
-        ctx.ellipse(x, y, rr, rr * 0.6, 0.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (let y = r.y; y < r.y + r.h; y += 40) {
-        ctx.fillStyle = lit ? '#ffc23a' : '#8a6a1c';
-        polyPath(ctx, [r.x + r.w - 30, y, r.x + r.w - 12, y, r.x + r.w - 12, y + 18, r.x + r.w - 30, y + 38]);
-        ctx.fill();
-      }
+      ctx.fillStyle = 'rgba(30,40,50,0.15)';
+      for (let y = r.y + 8; y < r.y + r.h; y += s) for (let x = r.x + 8; x < r.x + r.w; x += s) ctx.fillRect(x, y, 4, 4);
     }
     if (!lit) {
       ctx.font = `900 20px ${FONT}`;
       ctx.textAlign = 'left';
-      ctx.fillStyle = 'rgba(160,220,210,0.2)';
+      ctx.fillStyle = 'rgba(20,34,34,0.22)';
       ctx.fillText(r.name, r.x + 24, r.y + r.h - 14);
     }
     ctx.restore();
@@ -88,129 +66,54 @@ function floorRooms(ctx, lit) {
 
 /** What stands in each room, drawn flat (none of it stops anyone). */
 function furniture(ctx, lit) {
-  const L = (c) => (lit ? mix(c, WARM, 0.55) : c);
-  // A solid piece: hard shadow down-right, the body, a lit top edge, heavy ink.
-  const box = (x, y, w, h, fill, r = 3) => {
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.fillRect(x + 8, y + 8, w, h);
-    ctx.fillStyle = L(fill);
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.fill();
-    ctx.fillStyle = L(mix(fill, '#ffffff', 0.35));
-    ctx.fillRect(x + 4, y + 4, w - 8, Math.min(5, h / 4));
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
+  // Low in contrast: every piece half-way to the floor, soft ink, a faint shadow.
+  const L = (c) => mix(mix(c, '#8a9a98', 0.5), WARM, lit ? 0.5 : 0);
+  const soft = (w) => {
+    ctx.strokeStyle = 'rgba(20,30,30,0.5)';
+    ctx.lineWidth = w;
     ctx.stroke();
   };
-  const disc = (x, y, r, fill) => {
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  const box = (x, y, w, h, fill) => {
+    ctx.fillStyle = 'rgba(0,0,0,0.12)';
+    ctx.fillRect(x + 6, y + 6, w, h);
+    ctx.fillStyle = L(fill);
     ctx.beginPath();
-    ctx.arc(x + 6, y + 6, r, 0, Math.PI * 2);
+    ctx.rect(x, y, w, h);
     ctx.fill();
+    soft(2.5);
+  };
+  const disc = (x, y, r, fill) => {
     ctx.fillStyle = L(fill);
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-  };
-  const plant = (x, y) => {
-    disc(x, y, 16, '#5a3a24');
-    ctx.fillStyle = L('#2f7a4a');
-    for (let k = 0; k < 7; k += 1) {
-      const a = k * 0.9;
-      ctx.beginPath();
-      ctx.ellipse(x + Math.cos(a) * 14, y + Math.sin(a) * 14, 14, 6, a, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
+    soft(2.5);
   };
   const BRASS = '#c9a24a';
-  // Loading bay: pallets of crates and oil drums out of the way.
   box(30, 640, 70, 60, '#5a4630');
   box(106, 660, 56, 44, '#4e3c28');
-  for (const [x, y] of [[270, 140], [270, 184]]) disc(x, y, 18, '#3a4a5c');
-  // Tellers: the counter along the top wall, three lit windows with brass frames; rope posts.
+  // Tellers: the counter with three windows, rope posts.
   box(322, 112, 358, 34, '#4a3424');
-  for (const x of [350, 470, 590]) {
-    ctx.fillStyle = lit ? '#fff2c8' : '#5e8a96';
-    ctx.fillRect(x, 116, 62, 14);
-    ctx.strokeStyle = L(BRASS);
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x, 116, 62, 14);
-  }
-  ctx.strokeStyle = L('#8a2a2a');
-  ctx.lineWidth = 5;
+  for (const x of [350, 470, 590]) box(x, 116, 62, 14, lit ? '#fff2c8' : '#9ec6d0');
   ctx.beginPath();
   ctx.moveTo(340, 222);
   ctx.quadraticCurveTo(390, 236, 440, 222);
   ctx.quadraticCurveTo(490, 236, 540, 222);
-  ctx.stroke();
+  soft(4);
   for (const x of [340, 440, 540]) disc(x, 222, 7, BRASS);
-  // Lobby: a deep red rug, a bench on the wall, plants in the corners.
-  ctx.fillStyle = L('#4a1e22');
+  ctx.fillStyle = L('#6a3a3a');
   ctx.fillRect(420, 500, 170, 130);
-  ctx.strokeStyle = L('#a0683a');
-  ctx.lineWidth = 4;
-  ctx.strokeRect(430, 510, 150, 110);
   box(326, 470, 20, 120, '#4a3424');
-  plant(345, 440);
-  plant(660, 690);
-  // Office: the manager's desk with a green lamp, a bookshelf, a chair.
   box(730, 200, 110, 54, '#5a3a22');
-  disc(785, 276, 14, '#24303e');
-  ctx.fillStyle = lit ? '#b8ffcf' : '#2fa866';
-  ctx.beginPath();
-  ctx.arc(748, 216, 8, 0, Math.PI * 2);
-  ctx.fill();
   box(900, 112, 96, 20, '#4a3424');
-  ctx.fillStyle = L('#6a3030');
-  for (let x = 906; x < 990; x += 12) ctx.fillRect(x, 115, 8, 14);
-  // Deposit boxes: walls of small brass doors, and the table in the middle.
-  for (const [x0, y0, w, h] of [[958, 420, 42, 200], [705, 684, 250, 30]]) {
-    box(x0, y0, w, h, '#8c7440', 2);
-    ctx.strokeStyle = 'rgba(20,14,8,0.7)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let x = x0; x < x0 + w; x += 14) ctx.rect(x, y0, 14, h);
-    for (let y = y0; y < y0 + h; y += 14) ctx.rect(x0, y, w, 14);
-    ctx.stroke();
-  }
+  box(958, 420, 42, 200, '#8c7440');
+  box(705, 684, 250, 30, '#8c7440');
   box(800, 560, 90, 44, '#3a4452');
-  // Vault: gold racks on the far wall and the great round door swung open, shining.
-  for (const y of [150, 520]) box(1236, y, 30, 120, '#5d6372', 2);
-  ctx.fillStyle = L('#f2c14e');
-  for (const y of [160, 190, 220, 250, 530, 560, 590, 620]) ctx.fillRect(1240, y, 22, 10);
-  const vx = 1205;
-  const vy = 330;
-  disc(vx, vy, 62, '#8e98a8');
-  const sh = ctx.createRadialGradient(vx - 20, vy - 24, 4, vx, vy, 62);
-  sh.addColorStop(0, lit ? 'rgba(255,255,240,0.9)' : 'rgba(230,240,255,0.55)');
-  sh.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = sh;
-  ctx.beginPath();
-  ctx.arc(vx, vy, 60, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 4;
-  for (const r of [46, 20]) {
-    ctx.beginPath();
-    ctx.arc(vx, vy, r, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  for (let k = 0; k < 3; k += 1) {
-    const a = (k * Math.PI) / 3;
-    ctx.moveTo(vx - Math.cos(a) * 40, vy - Math.sin(a) * 40);
-    ctx.lineTo(vx + Math.cos(a) * 40, vy + Math.sin(a) * 40);
-  }
-  ctx.stroke();
-  disc(vx, vy, 10, BRASS);
+  for (const y of [150, 520]) box(1236, y, 30, 120, '#f2c14e');
+  // The vault door, round and shining.
+  disc(1205, 330, 62, '#b8c2d0');
+  disc(1205, 330, 44, '#d0d8e4');
+  disc(1205, 330, 10, BRASS);
 }
 
 function backWall(ctx) {
@@ -245,7 +148,7 @@ function halftone(ctx, w, h, color, step, size) {
 
 /** A wall: dark ink with a lighter top edge (where the stage's colour shows in play). */
 function wallBlock(ctx, w, lit) {
-  ctx.fillStyle = lit ? '#7a6a58' : '#3a4a5c';
+  ctx.fillStyle = lit ? '#5a4a3a' : '#283240';
   ctx.fillRect(w.x, w.y, w.w, w.h);
   ctx.fillStyle = lit ? '#ffe0a0' : '#8fa8c4';
   ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(6, w.h - 8));
@@ -265,10 +168,10 @@ function makeLayer(lit) {
   ctx.beginPath();
   ctx.rect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
   ctx.clip();
-  halftone(ctx, c.width, c.height, lit ? 'rgba(190,110,0,0.16)' : 'rgba(140,200,200,0.05)', lit ? 11 : 9, lit ? 2.2 : 2);
+  halftone(ctx, c.width, c.height, lit ? 'rgba(190,110,0,0.12)' : 'rgba(20,40,40,0.05)', lit ? 11 : 9, lit ? 2.2 : 2);
   ctx.restore();
   // Every wall throws a hard, angular shadow down and to the right.
-  ctx.fillStyle = lit ? 'rgba(120,70,10,0.4)' : 'rgba(0,0,0,0.45)';
+  ctx.fillStyle = lit ? 'rgba(120,70,10,0.25)' : 'rgba(10,20,20,0.22)';
   for (const w of WALLS) {
     const d = 34;
     ctx.beginPath();
@@ -463,6 +366,11 @@ export function createRenderer(canvas) {
     const s = run.stage;
     const pulse = s === 'FULL RESPONSE' ? (Math.sin(t * 12) > 0 ? 1 : 0.45) : s === 'ALARM' ? 0.65 + 0.35 * Math.sin(t * 6) : 1;
     ctx.globalAlpha = pulse;
+    ctx.save();
+    if (s === 'FULL RESPONSE') {
+      ctx.shadowColor = '#ff2a1a';
+      ctx.shadowBlur = 26;
+    }
     ctx.fillStyle = s === 'QUIET' ? '#8fb4e8' : STAGE_COLOR[s];
     for (const w of WALLS) ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(6, w.h - 8));
     for (const d of DOORS) {
@@ -470,6 +378,17 @@ export function createRenderer(canvas) {
       for (const k of [-1, 1]) {
         const [x, y] = d.axis === 'x' ? [d.x - 14, d.y + k * (DOOR_WIDTH / 2 + 3) - 6] : [d.x + k * (DOOR_WIDTH / 2 + 3) - 6, d.y - 14];
         ctx.fillRect(x, y, d.axis === 'x' ? 28 : 12, d.axis === 'x' ? 12 : 28);
+      }
+    }
+    ctx.restore();
+    if (s === 'FULL RESPONSE') {
+      // Red light along the outer walls, as in 6c68334.
+      for (const [x0, x1] of [[0, 70], [1280, 1210]]) {
+        const g = ctx.createLinearGradient(x0, 0, x1, 0);
+        g.addColorStop(0, 'rgba(255,40,20,0.55)');
+        g.addColorStop(1, 'rgba(255,40,20,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(Math.min(x0, x1), FIELD.top, 70, VIEW.height);
       }
     }
     ctx.globalAlpha = 1;
@@ -599,7 +518,7 @@ export function createRenderer(canvas) {
       return (n * b.w * b.h) / 15;
     };
     // People first (a word on a person hides the game), then other words, then cones.
-    const cost = (b) => people.reduce((s, q) => s + overlap(b, q) * 4, 0) + placed.reduce((s, q) => s + overlap(b, q) * 40, 0) + onCones(b);
+    const cost = (b) => people.reduce((s, q) => s + overlap(b, q) * 40, 0) + placed.reduce((s, q) => s + overlap(b, q) * 40, 0) + onCones(b);
     let best = null;
     let bestCost = Infinity;
     const keys = beside ? [3, 4, ...spots.keys()] : [...spots.keys()];
@@ -704,12 +623,12 @@ export function createRenderer(canvas) {
     const p = run.player;
     // HALF's ring: how far out a beam catches (growing with every bag), filling red with the meter.
     const gr = rattleRadius(p.weight);
-    const glow = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, gr + 40);
-    glow.addColorStop(0, 'rgba(255,222,160,0.6)');
-    glow.addColorStop(1, 'rgba(255,200,120,0)');
+    const glow = ctx.createRadialGradient(p.x, p.y, gr * 0.6, p.x, p.y, gr + 90);
+    glow.addColorStop(0, 'rgba(255,255,248,0.92)');
+    glow.addColorStop(1, 'rgba(255,255,240,0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, gr + 40, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, gr + 90, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 8;
     ctx.strokeStyle = INK;
@@ -748,7 +667,7 @@ export function createRenderer(canvas) {
           ctx.fill();
         }
       }
-      drawLoot(ctx, l.x, l.y, l.kind, l.dropped ? 36 : 42, Math.hypot(l.x - p.x, l.y - p.y) < 140, l.dropped, 0, 0.5 + 0.5 * Math.abs(Math.sin(t * 2.5 + l.x)));
+      drawLoot(ctx, l.x, l.y, l.kind, l.dropped ? 36 : 42, Math.hypot(l.x - p.x, l.y - p.y) < 140, l.dropped, 0, 0.5 + 0.5 * Math.abs(Math.sin(t * 0.8 + l.x)));
     }
     const cast = castOf(run, t).sort((a, b) => a.y - b.y);
     for (const c of cast) c.draw();

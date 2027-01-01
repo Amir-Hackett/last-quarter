@@ -5,9 +5,9 @@ const AMBER = '#ffb52e';
 export const CASH = '#3fd07e';
 const BONE = '#f4ecd8';
 const JACKET = '#231b16';
-const COAT = '#2c3a5e';
+const COAT = '#1c2848';
 /** Sizes, world px: HALF's shoulders 1.28 x 80 across (about 100), a guard's about 90. */
-export const SIZE = { half: 80, guard: 76, crew: 60 };
+export const SIZE = { half: 80, guard: 96, crew: 60 };
 const SUIT = '#9db4dc';
 const HOOD = '#5d77a6';
 
@@ -209,10 +209,10 @@ export function drawHalf(ctx, x, y, { face = 0, back = face, walk = 0, moving = 
     const ca = Math.cos(ang);
     const sa = Math.sin(ang);
     const at = (al, ac) => [ca * al - sa * side * ac, sa * al + ca * side * ac];
-    const reach = dash ? s * 1.15 : skid > 0 ? s * 0.6 : s * 0.24 - a * 0.85;
+    const reach = dash ? s * 0.62 : skid > 0 ? s * 0.6 : s * 0.24 - a * 0.85;
     const p = at(0, s * 0.54);
-    const e = dash ? at(reach * 0.5, s * 0.48) : at(reach * 0.45 - s * 0.06, s * 0.6);
-    const h = dash ? at(reach, s * 0.24) : at(reach, s * 0.44);
+    const e = dash ? at(reach * 0.45, s * 0.62) : at(reach * 0.45 - s * 0.06, s * 0.6);
+    const h = dash ? at(reach, s * 0.36) : at(reach, s * 0.44);
     arm(ctx, p, e, h, s * 0.17, '#b4c6e6', '#111', false);
   }
   shaded(ctx, () => ell(ctx, 0, 0, s * 0.34, s * 0.64, f + roll), SUIT, f + roll, Math.max(2.5, s * 0.07));
@@ -301,8 +301,8 @@ export function drawGuard(ctx, x, y, { heading = 0, feet = heading, look = 0, wa
   arm(ctx, [tsx, tsy], 0, [lx - Math.cos(look) * 20, ly - Math.sin(look) * 20], s * 0.17, COAT, '#e2a96a', false);
   // Coat shoulders in hard shadow, a cold light rim all round, lit red epaulettes.
   shaded(ctx, () => ell(ctx, 0, 0, s * 0.28, s * 0.52, heading + roll), COAT, heading + roll, 3);
-  ctx.strokeStyle = '#cfe0ff';
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#e6eeff';
+  ctx.lineWidth = 4;
   ctx.beginPath();
   ctx.ellipse(0, 0, s * 0.3, s * 0.55, heading + roll, 0, Math.PI * 2);
   ctx.stroke();
@@ -444,7 +444,7 @@ export function drawLoot(ctx, x, y, kind, s, near = false, dropped = false, spin
   ctx.restore();
   const gx = x + s * 0.6;
   const gy = y - s * 0.5;
-  const r = s * 0.42 * tw;
+  const r = s * 0.22 * tw;
   const q = r * 0.2;
   ctx.fillStyle = '#fffbe8';
   poly(ctx, [[gx, gy - r], [gx + q, gy - q], [gx + r, gy], [gx + q, gy + q], [gx, gy + r], [gx - q, gy + q], [gx - r, gy], [gx - q, gy - q]]);
