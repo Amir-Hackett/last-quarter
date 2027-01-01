@@ -421,7 +421,7 @@ function guardFurious(ctx, x, y, s, reach, torch) {
   ctx.scale(s, s);
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(0, -14, 90, 28, 8); }, '#2a2a30', 5);
   inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-10, -20, 22, 40, 6); }, '#4a4a52', 5);
-  inked(ctx, () => { ctx.beginPath(); ctx.ellipse(40, 16, 30, 20, 0, 0, Math.PI * 2); }, SKIN, 5);
+  fist(ctx, 42, 6, 0.62, -Math.PI / 2);
   ctx.restore();
 }
 
@@ -431,11 +431,11 @@ function guardFurious(ctx, x, y, s, reach, torch) {
  */
 function reachingArm(ctx, sh, el, reach, a, s) {
   const wrist = [reach.x + Math.cos(a + Math.PI) * 44 * s, reach.y + Math.sin(a + Math.PI) * 44 * s];
-  limb(ctx, sh, el, wrist, 46 * s, 32 * s, COAT, [-0.8, -0.6]);
+  limb(ctx, sh, el, wrist, 30 * s, 21 * s, COAT, [-0.8, -0.6]);
   ctx.save();
   ctx.translate(reach.x, reach.y);
   ctx.rotate(a + Math.PI);
-  ctx.scale(s, s);
+  ctx.scale(s * 0.85, s * 0.85);
   inked(ctx, () => smooth(ctx, [[10, -30], [52, -26], [58, 20], [20, 36], [-6, 14]]), SKIN, 5);
   [[-24, -0.25], [-8, -0.05], [8, 0.12], [22, 0.3]].forEach(([oy, a]) => {
     ctx.save();
