@@ -1,15 +1,8 @@
-// Guard torch and camera cones: one geometry for drawing and for catching. A cone is a wedge from
-// the guard's torch (or the camera lens), `range` long and 2 x `halfAngle` wide, cut short by any
-// wall in the way. The renderer fills exactly conePolygon(); the run asks coneSees(), which uses
-// the same range, angle and walls.
+// Torch and camera cones: one geometry for drawing (conePolygon) and catching (coneSees).
 
-export const CONE = { range: 196, torchRange: 254, cameraRange: 236, halfAngle: 0.42, torchReach: 30 };
+export const CONE = { range: 170, torchRange: 210, cameraRange: 210, halfAngle: 0.42, torchReach: 46 };
 
-/**
- * Where a cone starts: the torch in the guard's hand, held out `torchReach` toward the look (the
- * renderer draws the torch exactly here), or the camera's lens. Every cone, drawn or catching,
- * starts from this point.
- */
+/** Where every cone starts: the torch held `torchReach` out along the look, or the camera lens. */
 export function torchOf(guard) {
   const reach = guard.kind === 'camera' ? 0 : CONE.torchReach;
   return { x: guard.x + Math.cos(guard.look) * reach, y: guard.y + Math.sin(guard.look) * reach, look: guard.look };
@@ -78,10 +71,7 @@ export function wallBlocks(ax, ay, bx, by, walls) {
   return rayToWall(ax, ay, dx / d, dy / d, walls) < d;
 }
 
-/**
- * Does this cone catch a body of radius `pr` at (px,py)? True when the circle reaches into the
- * wedge (within range, within the angle) and no wall hides its centre from the torch or lens.
- */
+/** Does this cone catch a body of radius `pr` at (px,py), no wall hiding its centre? */
 export function coneSees(guard, range, px, py, pr, walls) {
   const dx = px - guard.x;
   const dy = py - guard.y;

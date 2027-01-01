@@ -1,6 +1,4 @@
-// The hardware, inked in code: the ceiling camera, the getaway van with NEW at the wheel, the
-// drill rig on the vault door, the door itself. (People are in people-front.js.)
-// Heavy black ink, no light outlines.
+// The hardware in heavy ink: the camera, the van with NEW at the wheel, the drill rig.
 
 export const INK = '#120d0a';
 export const PAPER = '#fff1d6';
@@ -142,60 +140,3 @@ export function drawDrill(ctx, x, y, s, progress, jammed, kick, t) {
   }
 }
 
-/** The round vault door from above: a thick steel disc, bolts, a wheel. Open, it swings aside. */
-export function drawVaultDoor(ctx, x, y, r, open) {
-  if (open) {
-    inked(ctx, () => { ctx.beginPath(); ctx.roundRect(x - r * 0.3, y - r * 2.1, r * 0.6, r * 1.5, 10); }, '#8d939c', 6, 3);
-    return;
-  }
-  inked(ctx, () => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }, '#5d6168', 7, 4);
-  inked(ctx, () => { ctx.beginPath(); ctx.arc(x, y, r * 0.72, 0, Math.PI * 2); }, '#6f747c', 4);
-  // Hard shadow over the lower-right half of the disc, hatched at its edge; an amber rim top-left.
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x, y, r - 3, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(8,6,5,0.62)';
-  ctx.beginPath();
-  ctx.moveTo(x - r, y + r * 0.25);
-  ctx.lineTo(x - r * 0.2, y + r * 0.05);
-  ctx.lineTo(x + r * 0.1, y - r * 0.3);
-  ctx.lineTo(x + r * 0.35, y - r * 0.35);
-  ctx.lineTo(x + r, y - r * 0.9);
-  ctx.lineTo(x + r, y + r);
-  ctx.lineTo(x - r, y + r);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(8,6,5,0.7)';
-  ctx.lineWidth = 2;
-  for (let i = -6; i <= 6; i += 1) {
-    ctx.beginPath();
-    ctx.moveTo(x + i * r * 0.14 - r * 0.1, y - i * r * 0.04 - r * 0.25);
-    ctx.lineTo(x + i * r * 0.14 + r * 0.05, y - i * r * 0.04 - r * 0.05);
-    ctx.stroke();
-  }
-  ctx.restore();
-  ctx.strokeStyle = AMBER;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(x, y, r - 7, Math.PI * 0.95, Math.PI * 1.35);
-  ctx.moveTo(x + Math.cos(Math.PI * 1.42) * (r - 7), y + Math.sin(Math.PI * 1.42) * (r - 7));
-  ctx.arc(x, y, r - 7, Math.PI * 1.42, Math.PI * 1.7);
-  ctx.stroke();
-  ctx.fillStyle = INK;
-  for (let i = 0; i < 10; i += 1) {
-    const a = (Math.PI * 2 * i) / 10;
-    ctx.beginPath();
-    ctx.arc(x + Math.cos(a) * r * 0.86, y + Math.sin(a) * r * 0.86, r * 0.05, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 6;
-  for (let i = 0; i < 3; i += 1) {
-    const a = (Math.PI * i) / 3;
-    ctx.beginPath();
-    ctx.moveTo(x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45);
-    ctx.lineTo(x - Math.cos(a) * r * 0.45, y - Math.sin(a) * r * 0.45);
-    ctx.stroke();
-  }
-}

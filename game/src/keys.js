@@ -1,9 +1,10 @@
-// Arrow keys and WASD to sneak, Space or Enter to start and restart, M to mute.
+// Arrow keys and WASD to sneak, Space or Shift to dash, Space or Enter to start and restart, M to mute.
 const LEFT = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT = new Set(['ArrowRight', 'KeyD']);
 const UP = new Set(['ArrowUp', 'KeyW']);
 const DOWN = new Set(['ArrowDown', 'KeyS']);
 const START = new Set(['Space', 'Enter', 'KeyR']);
+const DASH = new Set(['Space', 'ShiftLeft', 'ShiftRight']);
 
 export function createKeys(target = window) {
   const held = new Set();
@@ -24,7 +25,7 @@ export function createKeys(target = window) {
     /** The keys pressed since the last call: start/restart and mute. */
     take() {
       const codes = pressed.splice(0);
-      return { start: codes.some((c) => START.has(c)), mute: codes.includes('KeyM'), any: codes.length > 0 };
+      return { start: codes.some((c) => START.has(c)), dash: codes.some((c) => DASH.has(c)), mute: codes.includes('KeyM'), any: codes.length > 0 };
     },
   };
 }

@@ -1,94 +1,98 @@
-// The comic-ink renderer: the depository floor in warm dark ink, lit cream and amber only where
-// torch and camera cones fall; the people standing on it, seen from the front; then the HUD (IN
-// THE VAN, the 60-second clock, PATROL xN.NN and its named stage) and the game-over screen.
-import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
+// The comic-ink renderer: the floor, the beams, the people, the HUD and the game-over screen.
+import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan } from './ink-crew.js';
 import { coneRange, conePolygon, torchOf } from './guard-cones.js';
-import { CASH, drawCrew, drawGuard, drawHalf, drawLoot, halfTop } from './people-front.js';
+import { CASH, SIZE, drawCrew, drawGuard, drawHalf, drawLoot, halfReach } from './people-topdown.js';
 import { drawKerbPanel, drawNightTitle } from './cover-night.js';
-import { DRILL, FIELD, FLOOR_VIEW, PANEL, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, toScreen } from './bank-floor.js';
-import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
+import { DOORS, DOOR_WIDTH, DRILL, FIELD, FLOOR_VIEW, GRILLES, PANEL, ROOMS, VAN, VIEW, WALLS, toScreen } from './bank-floor.js';
+import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, secondsLeft, wallsOf } from './stealth-run.js';
 
 const FONT = '"Arial Black", "Arial Bold", Impact, "Helvetica Neue", sans-serif';
-const TILE = 80;
-/** How tall the people stand on the floor plan (HALF a little taller, so the pile reads). */
-export const HEIGHTS = { half: 160, guard: 148, crew: 124 };
 const STAGE_COLOR = { QUIET: '#ffd45e', SUSPICIOUS: '#ffab2e', ALARM: '#ff7a22', 'FULL RESPONSE': '#ff3b2a' };
 
-/**
- * The floor's areas, each its own quiet tone: a clear, cool middle grey under the night lights
- * (so amber cones, green cash, the black thief and the blue coats all stand off it), warm cream
- * under a beam. The banking hall, the tellers' side of the counter, the loading bay, the vault room.
- */
-const AREAS = [
-  { x: 0, y: FIELD.top, w: 1280, h: 616, dark: ['#8a96a6', '#838fa0'], lit: ['#ffc95a', '#fbc150'], inlay: true },
-  { x: 318, y: FIELD.top, w: 762, h: 110, dark: ['#9a948a', '#938d83'], lit: ['#ffcf66', '#fbc85c'] },
-  { x: 0, y: FIELD.top, w: 292, h: 616, dark: ['#7a8799', '#748193'], lit: ['#ffcc60', '#f8c458'] },
-  { x: 1110, y: FIELD.top, w: 170, h: 616, dark: ['#a09d9a', '#999693'], lit: ['#ffd070', '#fbca66'] },
+/** Each room's light floor: [tone 1, tone 2, pattern, tile size]. */
+const ROOM_FLOOR = [
+  ['#aab4c0', '#a1abb8', 'slab', 80],
+  ['#e8c58e', '#dcb87f', 'plank', 26],
+  ['#efe9dc', '#cfc6b4', 'check', 54],
+  ['#d98476', '#d07a6c', 'carpet', 40],
+  ['#8fd0c4', '#84c6ba', 'tile', 40],
+  ['#bcc2cf', '#aeb5c3', 'plate', 64],
 ];
+const mix = (c, d, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - k) + parseInt(d.slice(i, i + 2), 16) * k)).join(',')})`;
 
-/** The hall's inlay: a dark band round the edge and a diamond lattice of brass-brown lines. */
-function inlay(ctx, a, lit) {
-  ctx.strokeStyle = lit ? 'rgba(150,80,0,0.35)' : 'rgba(30,44,74,0.32)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  for (let k = -12; k < 20; k += 1) {
-    ctx.moveTo(a.x + k * 160, a.y);
-    ctx.lineTo(a.x + k * 160 + 616, a.y + 616);
-    ctx.moveTo(a.x + k * 160, a.y);
-    ctx.lineTo(a.x + k * 160 - 616, a.y + 616);
-  }
-  ctx.stroke();
-  ctx.strokeStyle = lit ? 'rgba(140,70,0,0.4)' : 'rgba(26,36,62,0.4)';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(a.x + 330, a.y + 130, 740, 470);
-  ctx.strokeStyle = lit ? 'rgba(255,240,190,0.5)' : 'rgba(210,170,90,0.35)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(a.x + 338, a.y + 138, 724, 454);
-}
-
-/** The floor: each area's tiles in its own tone, hazard paint on the bay's shutter line. */
-function floorTiles(ctx, lit) {
-  for (const a of AREAS) {
-    const [c1, c2] = lit ? a.lit : a.dark;
+/** The floor: each room in its own tones and pattern, its name stencilled in a corner. */
+function floorRooms(ctx, lit) {
+  ROOMS.forEach((r, n) => {
+    const [a, b, kind, s] = ROOM_FLOOR[n];
+    const c1 = lit ? mix(a, '#fff6d2', 0.66) : a;
+    const c2 = lit ? mix(b, '#ffe9a8', 0.6) : b;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(a.x, a.y, a.w, a.h);
+    ctx.rect(r.x, r.y, r.w, r.h);
     ctx.clip();
-    for (let y = a.y; y < a.y + a.h; y += TILE) {
-      for (let x = a.x; x < a.x + a.w; x += TILE) {
-        ctx.fillStyle = Math.round((x - a.x + y - a.y) / TILE) % 2 ? c1 : c2;
-        ctx.fillRect(x, y, TILE, TILE);
-      }
-    }
-    if (a.inlay) inlay(ctx, a, lit);
-    ctx.strokeStyle = lit ? 'rgba(150,80,10,0.3)' : 'rgba(30,40,56,0.3)';
+    ctx.fillStyle = c1;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = c2;
+    ctx.strokeStyle = lit ? 'rgba(160,100,20,0.28)' : 'rgba(30,30,40,0.2)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let x = a.x; x <= a.x + a.w; x += TILE) {
-      ctx.moveTo(x, a.y);
-      ctx.lineTo(x, a.y + a.h);
-    }
-    for (let y = a.y; y <= a.y + a.h; y += TILE) {
-      ctx.moveTo(a.x, y);
-      ctx.lineTo(a.x + a.w, y);
+    for (let y = r.y, j = 0; y < r.y + r.h; y += s, j += 1) {
+      for (let x = r.x - (kind === 'plank' && j % 2 ? s * 2 : 0), i = 0; x < r.x + r.w; x += kind === 'plank' ? s * 4 : s, i += 1) {
+        if (kind === 'check' ? (i + j) % 2 : kind === 'plank' ? i % 2 : kind !== 'carpet' && (i + j) % 2) ctx.fillRect(x, y, kind === 'plank' ? s * 4 : s, s);
+        if (kind !== 'carpet' && kind !== 'check') ctx.rect(x, y, kind === 'plank' ? s * 4 : s, s);
+      }
     }
     ctx.stroke();
+    if (kind === 'carpet') {
+      ctx.strokeStyle = lit ? '#f7d9a0' : '#a8524a';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(r.x + 34, r.y + 34, r.w - 68, r.h - 68);
+    }
+    if (kind === 'plate') {
+      ctx.fillStyle = lit ? '#c9a95a' : '#7d8494';
+      for (let y = r.y + 8; y < r.y + r.h; y += s) for (let x = r.x + 8; x < r.x + r.w; x += s) ctx.fillRect(x, y, 4, 4);
+    }
+    if (!lit) {
+      ctx.font = `900 20px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(20,20,30,0.3)';
+      ctx.fillText(r.name, r.x + 24, r.y + r.h - 14);
+    }
     ctx.restore();
-  }
-  ctx.save();
+  });
+}
+
+/** What stands in each room, drawn flat (none of it stops anyone). */
+function furniture(ctx, lit) {
+  const box = (x, y, w, h, fill, top) => {
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = top;
+    ctx.fillRect(x + 3, y + 3, w - 6, 5);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, w, h);
+  };
+  const wood = lit ? '#b07a44' : '#6b4526';
+  const woodTop = lit ? '#f0c27a' : '#a8743f';
+  for (const x of [350, 500]) box(x, 128, 110, 22, wood, woodTop);
+  ctx.fillStyle = lit ? 'rgba(200,60,50,0.45)' : 'rgba(150,40,40,0.5)';
   ctx.beginPath();
-  ctx.rect(SHUTTER.x - 30, SHUTTER.top, 30, SHUTTER.bottom - SHUTTER.top);
-  ctx.clip();
-  for (let y = SHUTTER.top - 40; y < SHUTTER.bottom; y += 28) {
-    ctx.fillStyle = lit ? '#ffc23a' : '#8a6420';
+  ctx.ellipse(500, 560, 110, 60, 0, 0, Math.PI * 2);
+  ctx.fill();
+  box(330, 470, 18, 120, wood, woodTop);
+  box(770, 250, 120, 44, wood, woodTop);
+  // Deposit boxes: brass doors in rows along the far walls.
+  for (const [x0, y0, w, h] of [[960, 430, 34, 190], [720, 690, 220, 26]]) {
+    box(x0, y0, w, h, lit ? '#d6b25a' : '#8c7440', lit ? '#fff0b0' : '#c4a35a');
+    ctx.strokeStyle = 'rgba(20,14,8,0.6)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(SHUTTER.x - 30, y);
-    ctx.lineTo(SHUTTER.x, y + 14);
-    ctx.lineTo(SHUTTER.x, y + 28);
-    ctx.lineTo(SHUTTER.x - 30, y + 14);
-    ctx.fill();
+    for (let x = x0; x < x0 + w; x += 18) ctx.rect(x, y0, 18, Math.min(h, 18));
+    for (let y = y0; y < y0 + h; y += 18) ctx.rect(x0, y, Math.min(w, 18), 18);
+    ctx.stroke();
   }
-  ctx.restore();
+  for (const y of [150, 330, 500, 680]) box(1244, y - 40, 24, 80, lit ? '#9aa0ae' : '#5d6372', lit ? '#e6e9f0' : '#8d93a2');
 }
 
 /** The back wall above the floor: dark brick, night windows, amber lamps, the areas named. */
@@ -122,28 +126,15 @@ function halftone(ctx, w, h, color, step, size) {
   }
 }
 
-/** A wall block: heavy ink, a lit top edge; the teller counter gets a wooden top. */
+/** A wall: dark ink with a lighter top edge (where the stage's colour shows in play). */
 function wallBlock(ctx, w, lit) {
-  const counter = w.h === 40 && w.w > 300;
-  ctx.fillStyle = counter ? (lit ? '#7a5a3a' : '#4a3222') : lit ? '#6a5a4a' : '#38332f';
+  ctx.fillStyle = lit ? '#5a4a44' : '#2a2430';
   ctx.fillRect(w.x, w.y, w.w, w.h);
-  // The lit top edge.
-  ctx.fillStyle = counter ? (lit ? '#e0b070' : '#b8875a') : lit ? '#c8a878' : '#9a8e80';
-  ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(9, w.h - 8));
+  ctx.fillStyle = lit ? '#b89a78' : '#6a6070';
+  ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(6, w.h - 8));
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 6;
+  ctx.lineWidth = 5;
   ctx.strokeRect(w.x, w.y, w.w, w.h);
-  if (counter) {
-    // Teller windows along the counter.
-    ctx.strokeStyle = lit ? 'rgba(255,240,200,0.7)' : 'rgba(255,200,120,0.25)';
-    ctx.lineWidth = 3;
-    for (let x = w.x + 60; x < w.x + w.w - 20; x += 80) {
-      ctx.beginPath();
-      ctx.moveTo(x, w.y + 6);
-      ctx.lineTo(x, w.y + w.h - 6);
-      ctx.stroke();
-    }
-  }
 }
 
 function makeLayer(lit) {
@@ -151,22 +142,13 @@ function makeLayer(lit) {
   c.width = VIEW.width;
   c.height = VIEW.height;
   const ctx = c.getContext('2d');
-  floorTiles(ctx, lit);
+  floorRooms(ctx, lit);
+  furniture(ctx, lit);
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, FIELD.top, VIEW.width, VIEW.height - FIELD.top);
   ctx.clip();
-  halftone(ctx, c.width, c.height, lit ? 'rgba(170,80,0,0.16)' : 'rgba(20,30,45,0.07)', lit ? 11 : 9, lit ? 2.4 : 2.1);
-  if (!lit) {
-    // Warm pools under the night lamps.
-    for (const [px, py] of [[160, 250], [700, 330], [1195, 250], [560, 620], [1000, 600]]) {
-      const g = ctx.createRadialGradient(px, py, 10, px, py, 150);
-      g.addColorStop(0, 'rgba(255,196,110,0.3)');
-      g.addColorStop(1, 'rgba(255,196,110,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(px - 150, py - 150, 300, 300);
-    }
-  }
+  halftone(ctx, c.width, c.height, lit ? 'rgba(190,110,0,0.12)' : 'rgba(20,30,45,0.05)', lit ? 11 : 9, lit ? 2.2 : 2);
   ctx.restore();
   // Every wall throws a hard, angular shadow down and to the right.
   ctx.fillStyle = lit ? 'rgba(120,70,10,0.3)' : 'rgba(25,32,46,0.32)';
@@ -188,15 +170,7 @@ function makeLayer(lit) {
   ctx.fillRect(0, FIELD.top, 14, VIEW.height - FIELD.top);
   ctx.fillStyle = INK;
   ctx.fillRect(14, FIELD.top, 6, VIEW.height - FIELD.top);
-  if (!lit) {
-    backWall(ctx);
-    // The areas named on the floor in dark stencil paint, readable but quiet.
-    ctx.font = `900 28px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(28,36,50,0.5)';
-    ctx.fillText('VAULT', 1195, 706);
-    ctx.fillText('LOADING BAY', 150, 706);
-  }
+  if (!lit) backWall(ctx);
   return c;
 }
 
@@ -235,10 +209,7 @@ function measure(ctx, text, size) {
   return ctx.measureText(text);
 }
 
-/**
- * The largest size up to `size` at which `extent(size)`, the text's measured width as drawn,
- * fits in `room`. Text that already fits keeps its size exactly.
- */
+/** The largest size up to `size` at which `extent(size)` fits in `room`. */
 function fitSize(size, room, extent) {
   let s = size;
   for (let i = 0; i < 12; i += 1) {
@@ -255,11 +226,7 @@ function inkOutline(color, w) {
 }
 
 let spriteCanvas = null;
-/**
- * Draw a figure of size `s` at (x, y) through `draw(ctx2)` onto a scratch sprite, then stamp the
- * sprite on the floor through `filter`, so the outline rings the whole silhouette once (a filter
- * on each stroke would outline every inner shape too).
- */
+/** Draw a figure on a scratch sprite, then stamp it through `filter` (one outline round it all). */
 function withOutlineOn(ctx, x, y, s, filter, draw) {
   const half = Math.ceil(s * 2);
   if (!spriteCanvas) spriteCanvas = document.createElement('canvas');
@@ -287,11 +254,7 @@ export function createRenderer(canvas) {
   edgeLayer.height = canvas.height;
   const withOutline = (x, y, s, filter, draw) => withOutlineOn(ctx, x, y, s, filter, draw);
 
-  /**
-   * The torch beams: every wedge's light first, then every edge on top, so two beams that cross
-   * stay two beams. Each is exactly the shape that catches (conePolygon, cut where a wall cuts it):
-   * white-hot at the lamp, amber toward its rounded far end, red only while it is catching HALF.
-   */
+  /** The beams, exactly the shapes that catch: hot at the lamp, red only while catching HALF. */
   function drawBeams(run, walls) {
     const beams = [];
     run.guards.forEach((w, i) => {
@@ -310,15 +273,24 @@ export function createRenderer(canvas) {
       drawDynamic(run, true);
       const g = ctx.createRadialGradient(b.torch.x, b.torch.y, 6, b.torch.x, b.torch.y, b.range);
       g.addColorStop(0, 'rgba(255,250,225,0.8)');
-      g.addColorStop(0.3, b.catching ? 'rgba(255,120,90,0.35)' : 'rgba(255,200,90,0.2)');
-      g.addColorStop(1, b.catching ? 'rgba(255,40,20,0.55)' : 'rgba(255,150,10,0.3)');
+      g.addColorStop(0.3, b.catching ? 'rgba(255,50,30,0.5)' : 'rgba(255,200,90,0.2)');
+      g.addColorStop(1, b.catching ? 'rgba(235,20,10,0.65)' : 'rgba(255,150,10,0.3)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+      // A hot centre line down the beam.
+      const cl = ctx.createLinearGradient(b.torch.x, b.torch.y, b.torch.x + Math.cos(b.torch.look) * b.range, b.torch.y + Math.sin(b.torch.look) * b.range);
+      cl.addColorStop(0, 'rgba(255,255,245,0.95)');
+      cl.addColorStop(1, 'rgba(255,255,245,0)');
+      ctx.strokeStyle = cl;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(b.torch.x, b.torch.y);
+      ctx.lineTo(b.torch.x + Math.cos(b.torch.look) * b.range, b.torch.y + Math.sin(b.torch.look) * b.range);
+      ctx.stroke();
       ctx.restore();
     }
-    // One outline round the lit area, not round each wedge: every edge is stroked on a layer of
-    // its own, then every wedge's inside is cut out of it, so where beams cross only the outer
-    // edge of the union is left.
+    // One outline round the union: edges on a layer, every wedge's inside cut out.
     const m = ctx.getTransform();
     const o = edgeLayer.getContext('2d');
     o.setTransform(1, 0, 0, 1, 0, 0);
@@ -348,88 +320,62 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  /**
-   * The room's light follows the patrol stage, so the danger shows with the panel covered: QUIET
-   * cool and still; SUSPICIOUS warmer; ALARM red light sweeping the walls from the two beacons;
-   * FULL RESPONSE the sweeps doubled and fast over a red wash. Drawn under the people.
-   */
-  function stageLight(run, t) {
-    const W = VIEW.width;
-    const top = FIELD.top;
-    const H = VIEW.height - top;
-    const stage = run.stage;
-    const wash = { QUIET: 'rgba(60,100,190,0.07)', SUSPICIOUS: 'rgba(255,150,40,0.08)', ALARM: 'rgba(255,60,30,0.05)', 'FULL RESPONSE': 'rgba(255,30,20,0.11)' }[stage];
-    ctx.fillStyle = wash;
-    ctx.fillRect(0, top, W, H);
-    if (stage !== 'ALARM' && stage !== 'FULL RESPONSE') return;
-    const full = stage === 'FULL RESPONSE';
-    for (const [bx, k] of [[330, 0], [1066, 1]]) {
-      for (let j = 0; j < (full ? 2 : 1); j += 1) {
-        const a = Math.PI / 2 + Math.sin(t * (full ? 2.6 : 1.5) + k * 2 + j * Math.PI) * 1.25;
-        const g = ctx.createRadialGradient(bx, top, 20, bx, top, 900);
-        g.addColorStop(0, `rgba(255,40,20,${full ? 0.3 : 0.2})`);
-        g.addColorStop(1, 'rgba(255,40,20,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(bx, top);
-        ctx.arc(bx, top, 900, a - 0.2, a + 0.2);
-        ctx.closePath();
-        ctx.fill();
+  /** The danger lives in the walls: wall tops and door frames take the stage's colour. */
+  function dangerWalls(run, t) {
+    const s = run.stage;
+    const pulse = s === 'FULL RESPONSE' ? (Math.sin(t * 12) > 0 ? 1 : 0.45) : s === 'ALARM' ? 0.65 + 0.35 * Math.sin(t * 6) : 1;
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = s === 'QUIET' ? '#8fb4e8' : STAGE_COLOR[s];
+    for (const w of WALLS) ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(6, w.h - 8));
+    for (const d of DOORS) {
+      if (d.grille && run.drill.open) continue;
+      for (const k of [-1, 1]) {
+        const [x, y] = d.axis === 'x' ? [d.x - 14, d.y + k * (DOOR_WIDTH / 2 + 3) - 6] : [d.x + k * (DOOR_WIDTH / 2 + 3) - 6, d.y - 14];
+        ctx.fillRect(x, y, d.axis === 'x' ? 28 : 12, d.axis === 'x' ? 12 : 28);
       }
     }
-    // The walls' lit tops go red.
-    ctx.fillStyle = `rgba(255,50,30,${full ? 0.55 : 0.35 + 0.15 * Math.sin(t * 6)})`;
-    for (const w of WALLS) ctx.fillRect(w.x + 4, w.y + 4, w.w - 8, Math.min(9, w.h - 8));
+    ctx.globalAlpha = 1;
   }
 
-  /** What changes on the floor during a run: the shutter coming down, the vault door, its drill. */
+  /** What changes on the floor during a run: the vault's grilles, barred until the drill is through. */
   function drawDynamic(run, litPass) {
-    const c = shutterClosed(run.time);
-    if (c > 0) {
-      const half = ((SHUTTER.bottom - SHUTTER.top) / 2) * c;
-      for (const [y, h] of [[SHUTTER.top, half], [SHUTTER.bottom - half, half]]) {
-        ctx.fillStyle = litPass ? '#8d8a80' : '#4a4a4e';
-        ctx.fillRect(SHUTTER.x, y, SHUTTER.w, h);
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 5;
-        ctx.strokeRect(SHUTTER.x, y, SHUTTER.w, h);
-      }
+    if (run.drill.open) return;
+    for (const g of GRILLES) {
+      ctx.fillStyle = litPass ? '#8a8e9a' : '#3a3e4a';
+      ctx.fillRect(g.x, g.y, g.w, g.h);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(g.x, g.y, g.w, g.h);
+      ctx.fillStyle = litPass ? '#e6e9f0' : '#9aa0ae';
+      for (let y = g.y + 8; y < g.y + g.h; y += 14) ctx.fillRect(g.x + 3, y, g.w - 6, 4);
     }
-    drawVaultDoor(ctx, VAULT_DOOR.x, VAULT_DOOR.y, VAULT_DOOR.r, run.drill.open);
   }
 
-  /**
-   * Everyone standing on the floor this moment, with how to draw them and the box they fill on the
-   * floor plan (shared by the drawing, the popups that must keep clear of people, and the tests).
-   */
+  /** Everyone on the floor now, how to draw them, and the box each fills. */
   function castOf(run, t) {
     const cast = [];
-    // NEW keeps to the dark corner of the bay until the getaway, then waves HALF in at the van.
-    // NEW, the driver, stays at the wheel (drawn in the van's cab) until the last ten seconds,
-    // then jumps down at the van's doors and waves HALF in.
+    // NEW, the driver, stays in the cab until the last ten seconds, then waves HALF in.
     if (secondsLeft(run) <= 10) {
       const crescent = { x: 214, y: 540 };
-      cast.push({ x: crescent.x, y: crescent.y, h: HEIGHTS.crew, draw: () => drawCrew(ctx, crescent.x, crescent.y, HEIGHTS.crew, { phase: 'crescent', fx: 1, wave: t }) });
+      cast.push({ x: crescent.x, y: crescent.y, r: SIZE.crew * 0.8, draw: () => drawCrew(ctx, crescent.x, crescent.y, { phase: 'crescent', face: 0, wave: t }) });
     }
     // FULL kneels at the drill on the vault door (or loads the vault once it is open).
-    const full = run.drill.open ? { x: 1150, y: 330 } : { x: 952, y: 380 };
-    cast.push({ x: full.x, y: full.y, h: HEIGHTS.crew, draw: () => drawCrew(ctx, full.x, full.y, HEIGHTS.crew, { phase: 'full', fx: 1, kneel: !run.drill.open }) });
+    const full = run.drill.open ? { x: 1120, y: 330 } : { x: 930, y: 250 };
+    cast.push({ x: full.x, y: full.y, r: SIZE.crew * 0.8, draw: () => drawCrew(ctx, full.x, full.y, { phase: 'full', face: 0, kneel: !run.drill.open }) });
     run.guards.forEach((w, i) => {
       if (!w.active || w.kind === 'camera') return;
       const torch = torchOf(w);
       const spotted = run.player.seenBy === i;
-      cast.push({ x: w.x, y: w.y, h: HEIGHTS.guard, guard: w, draw: () => {
+      cast.push({ x: w.x, y: w.y, r: SIZE.guard * 0.6, guard: w, draw: () => {
         ctx.save();
         ctx.globalAlpha = w.arrive;
-        // A guard whose beam is on HALF leans a step toward them, a red mark over the cap.
-        const d = Math.hypot(run.player.x - w.x, run.player.y - w.y) || 1;
-        const lean = spotted ? 10 : 0;
-        ctx.translate(((run.player.x - w.x) / d) * lean, ((run.player.y - w.y) / d) * lean * 0.5);
-        drawGuard(ctx, w.x, w.y, HEIGHTS.guard, { heading: w.heading, look: w.look, walk: w.step, tx: torch.x, ty: torch.y, alarm: run.patrol >= 1.55 });
-        // Over the cap: ! while the beam is on HALF, ? while coming to look where HALF stood.
+        // A guard who sees HALF starts back for a moment, then runs at them.
+        const startle = w.chase && w.chase.t < 0.3 ? 1 - w.chase.t / 0.3 : 0;
+        drawGuard(ctx, w.x, w.y, { heading: w.heading, feet: w.feet ?? w.heading, look: w.look, walk: w.step, tx: torch.x, ty: torch.y, alarm: run.patrol >= 1.55, back: startle * 10, run: !!(w.chase || (w.visit && w.visit.run)), name: w.name });
+        // Beside the cap: ! while the beam is on HALF, ? while coming to look where HALF stood.
         if (spotted || w.visit) {
-          const mx = w.x;
-          const my = w.y - HEIGHTS.guard * 0.62 - 26;
+          const mx = w.x + 30;
+          const my = w.y - 44;
           ctx.fillStyle = INK;
           ctx.beginPath();
           ctx.arc(mx, my, 19, 0, Math.PI * 2);
@@ -444,10 +390,30 @@ export function createRenderer(canvas) {
       } });
     });
     const p = run.player;
-    cast.push({ x: p.x, y: p.y, h: HEIGHTS.half, top: halfTop(p.weight), half: true, draw: () => {
-      const fx = Math.cos(p.facing) < -0.2 ? -1 : 1;
-      // HALF stamped inside a heavy ink outline with a cream edge outside it, the one figure drawn so.
-      withOutline(p.x, p.y, HEIGHTS.half, `${inkOutline(INK, 3)} ${inkOutline('#fff1d0', 2.5)}`, (c) => drawHalf(c, p.x, p.y, HEIGHTS.half, { fx, walk: p.walk, moving: p.moving, weight: p.weight, kinds: p.carry.filter((cc) => cc.kind !== 'cash').map((cc) => cc.kind) }));
+    const reach = halfReach(p.weight);
+    cast.push({ x: p.x, y: p.y, r: reach, half: true, draw: () => {
+      const opts = { face: p.face, back: p.back ?? p.face, walk: p.walk, moving: p.moving, weight: p.weight, kinds: p.carry.map((cc) => cc.kind), dash: p.dash > 0 ? [p.dx, p.dy] : null, skid: p.skid || 0 };
+      // The dash: three fading copies behind, speed lines along the way it shoots.
+      if (p.trail.length > 1) {
+        ctx.save();
+        [0.2, 0.5, 0.8].forEach((u) => {
+          const [x, y] = p.trail[Math.floor(u * (p.trail.length - 1))];
+          ctx.globalAlpha = 0.15 + 0.3 * u;
+          drawHalf(ctx, x, y, { ...opts, ghost: true });
+        });
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (const k of [-30, -10, 10, 30]) {
+          const [x0, y0] = p.trail[0];
+          ctx.moveTo(x0 - p.dy * k, y0 + p.dx * k);
+          ctx.lineTo(p.x - p.dx * 50 - p.dy * k, p.y - p.dy * 50 + p.dx * k);
+        }
+        ctx.stroke();
+      }
+      // HALF alone in a heavy ink outline with a cream edge.
+      withOutline(p.x, p.y, reach, `${inkOutline(INK, 3)} ${inkOutline('#fff1d0', 2.5)}`, (c) => drawHalf(c, p.x, p.y, opts));
     } });
     return cast;
   }
@@ -465,22 +431,17 @@ export function createRenderer(canvas) {
     return hit;
   }
 
-  /** The screen box a standing person fills, head (or HALF's pile) to feet. */
+  /** The screen box a person fills seen from above (HALF's with the bags). */
   function personBox(c) {
-    const k = c.h / 120;
-    const [x0, y0] = toScreen(c.x - (c.half ? 50 : 32) * k, c.y + (c.top ?? -70) * k);
-    const [x1, y1] = toScreen(c.x + (c.half ? 50 : 32) * k, c.y + 52 * k);
+    const [x0, y0] = toScreen(c.x - c.r, c.y - c.r);
+    const [x1, y1] = toScreen(c.x + c.r, c.y + c.r);
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
   const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
-  /**
-   * Draw a stack of `lines` ([text, size, fill]) beside the screen point `at`, `gap` px off it, on
-   * the first side where the box covers no person and no other word (or the least-covered side),
-   * inside the screen below the panel. `plate` backs it with a dark plate, `burst` with a comic burst.
-   */
-  function placeWords(lines, [ax, ay, tall = 0], gap, people, placed, alpha, plate = false, burst = false, sticky = null) {
+  /** Words beside `at`, `gap` px off, on the first side covering no person or word. */
+  function placeWords(lines, [ax, ay, tall = 0], gap, people, placed, alpha, plate = false, burst = false, sticky = null, beside = false) {
     const widths = lines.map(([text, size]) => {
       const m = measure(ctx, text, size);
       return m.actualBoundingBoxLeft + m.actualBoundingBoxRight + size * 0.3;
@@ -488,8 +449,6 @@ export function createRenderer(canvas) {
     const w = Math.max(...widths) + (burst ? 34 : 24);
     const h = lines.reduce((s, [, size]) => s + size * 1.12, 0) + (burst ? 24 : 14);
     const spots = [];
-    // Just above the anchor first, then up and to the sides, then beside, then further out, so a
-    // clear place is nearly always found.
     for (const g of [gap, gap + 60, gap + 140]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + tall + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
     const boxAt = ([cx, cy]) => {
       const x = Math.max(8, Math.min(VIEW.width - 8 - w, cx - w / 2));
@@ -506,7 +465,8 @@ export function createRenderer(canvas) {
     const cost = (b) => people.reduce((s, q) => s + overlap(b, q) * 4, 0) + placed.reduce((s, q) => s + overlap(b, q), 0) + onCones(b);
     let best = null;
     let bestCost = Infinity;
-    const order = sticky && sticky.side !== undefined ? [sticky.side, ...spots.keys()] : [...spots.keys()];
+    const keys = beside ? [3, 4, ...spots.keys()] : [...spots.keys()];
+    const order = sticky && sticky.side !== undefined ? [sticky.side, ...keys] : keys;
     for (const i of order) {
       const b = boxAt(spots[i]);
       const c = cost(b);
@@ -553,10 +513,7 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  /**
-   * The floor, the loot, the cones and the cast for one moment of a run: the whole floor (at
-   * FLOOR_VIEW), standing still, below the panel, so every guard and beam is in view.
-   */
+  /** One moment of a run: the whole floor, loot, beams and cast. */
   function drawWorld(run, t) {
     ctx.fillStyle = INK;
     ctx.fillRect(0, PANEL.height, VIEW.width, VIEW.height - PANEL.height);
@@ -570,7 +527,7 @@ export function createRenderer(canvas) {
     if (run.shake > 0) ctx.translate(Math.sin(t * 90) * run.shake * 5, Math.cos(t * 77) * run.shake * 5);
     ctx.drawImage(dark, 0, 0);
     drawDynamic(run, false);
-    // The exit: the van's open back doors, the only place the haul counts, labelled as such.
+    // The exit: the van's open back doors.
     const hurry = run.stage === 'FULL RESPONSE' || secondsLeft(run) <= 10;
     drawVan(ctx, 26, VAN.y - 120, 190, 240, t, { hurry });
     ctx.save();
@@ -596,7 +553,7 @@ export function createRenderer(canvas) {
     ctx.restore();
     const walls = wallsOf(run);
     drawBeams(run, walls);
-    drawDrill(ctx, DRILL.x, DRILL.y, 34, run.drill.progress, run.drill.jammed, run.drill.kick / DRILL.kickSeconds, t);
+    if (!run.drill.open) drawDrill(ctx, DRILL.x, DRILL.y, 28, run.drill.progress, run.drill.jammed, run.drill.kick / DRILL.kickSeconds, t);
     if (run.drill.jammed) {
       // The jam, plain at the drill: a red ring round where to stand, pulsing.
       ctx.strokeStyle = RED;
@@ -607,17 +564,9 @@ export function createRenderer(canvas) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // The floor a little darker away from HALF, so the eye lands on them.
+    if (!run.over) dangerWalls(run, t);
     const p = run.player;
-    {
-      const dim = ctx.createRadialGradient(p.x, p.y, 120, p.x, p.y, 320);
-      dim.addColorStop(0, 'rgba(0,0,0,0)');
-      dim.addColorStop(1, 'rgba(20,28,40,0.1)');
-      ctx.fillStyle = dim;
-      ctx.fillRect(-40, FIELD.top, VIEW.width + 80, VIEW.height - FIELD.top);
-    }
-    // HALF's ring on the floor: how far out a beam can catch them (it grows with every bag),
-    // white on ink, filling red as a beam fills the meter.
+    // HALF's ring: how far out a beam catches (growing with every bag), filling red with the meter.
     const gr = rattleRadius(p.weight);
     const glow = ctx.createRadialGradient(p.x, p.y, 10, p.x, p.y, gr + 40);
     glow.addColorStop(0, 'rgba(255,244,220,0.75)');
@@ -641,8 +590,31 @@ export function createRenderer(canvas) {
       ctx.arc(p.x, p.y, gr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.suspicion);
       ctx.stroke();
     }
-    if (!run.over) stageLight(run, t);
-    for (const l of run.loot) drawLoot(ctx, l.x, l.y, l.kind, l.kind === 'cash' ? 44 : 46, Math.hypot(l.x - p.x, l.y - p.y) < 170);
+    for (const l of run.loot) {
+      // A bag thrown off in a dash flies back in an arc, spinning.
+      if (l.from && l.age < 0.35) {
+        const k = l.age / 0.35;
+        const x = l.from.x + (l.x - l.from.x) * k;
+        const y = l.from.y + (l.y - l.from.y) * k - Math.sin(Math.PI * k) * 70;
+        ctx.save();
+        ctx.translate(x, y - 30);
+        ctx.rotate(k * 7);
+        drawLoot(ctx, 0, 0, l.kind, 34);
+        ctx.restore();
+        continue;
+      }
+      if (l.from && l.age < 0.8) {
+        // The thump: a puff of dust round where it landed.
+        const u = (l.age - 0.35) / 0.45;
+        ctx.fillStyle = `rgba(240,232,214,${0.8 * (1 - u)})`;
+        for (let i = 0; i < 6; i += 1) {
+          ctx.beginPath();
+          ctx.arc(l.x + Math.cos(i) * (20 + 30 * u), l.y + Math.sin(i) * (14 + 22 * u), 9 - 5 * u, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      drawLoot(ctx, l.x, l.y, l.kind, l.dropped ? 30 : 34, Math.hypot(l.x - p.x, l.y - p.y) < 140, l.dropped);
+    }
     // The people, nearest the bottom drawn last.
     const cast = castOf(run, t).sort((a, b) => a.y - b.y);
     for (const c of cast) c.draw();
@@ -665,7 +637,7 @@ export function createRenderer(canvas) {
       }
     }
     ctx.restore();
-    // Words on the floor, in screen space: each kept clear of every person (and of the panel).
+    // Words on the floor, clear of every person.
     const people = cast.map((c) => personBox(c));
     const placed = [];
     // The drill's state, at the drill: its bore as a plate, or JAMMED with what to do.
@@ -675,7 +647,7 @@ export function createRenderer(canvas) {
         : [[`DRILL ${Math.floor(run.drill.progress * 100)}%`, 24, GOLD]];
       placeWords(lines, toScreen(DRILL.x, DRILL.y), 70, people, placed, run.drill.jammed ? 1 : 0.92, !run.drill.jammed);
     }
-    // One popup at a time: the newest money popup if there is one, else the newest of the rest.
+    // One popup at a time, money first.
     const isMoney = (pp) => pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'bank';
     const pool = run.popups.filter((pp) => pp.tone !== 'stage');
     const money = pool.filter(isMoney);
@@ -683,27 +655,16 @@ export function createRenderer(canvas) {
     if (shown) {
       const pp = shown;
       const big = pp.tone === 'risk' || pp.tone === 'bank' || pp.tone === 'gold';
-      const fill = pp.tone === 'risk' ? '#ffe36b' : pp.tone === 'bank' ? GOLD : pp.tone === 'close' ? '#ff8a6b' : pp.tone === 'gold' ? '#fff1c0' : GOLD;
+      const fill = pp.tone === 'risk' ? '#ffe36b' : pp.tone === 'bank' ? GOLD : pp.tone === 'close' || pp.tone === 'hear' ? '#ff8a6b' : pp.tone === 'gold' ? '#fff1c0' : GOLD;
       const [first, second] = pp.text.split('|');
       const lines = [[first, big ? 34 : 26, fill], ...(second ? [[second, 17, PAPER]] : [])];
-      // Grabs and close calls sit just above HALF's head (or pile); banking by the van; the drill
-      // and vault at the vault. Small, and never on a cone or a person.
+      // Grabs and close calls beside HALF with a clear gap; the rest where they happened.
       const hb = people[cast.findIndex((c) => c.half)];
-      const at = pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'close' ? [hb.x + hb.w / 2, hb.y, hb.h] : toScreen(pp.x, pp.y);
-      placeWords(lines, at, 8 + pp.age * 16, people, placed, Math.max(0, Math.min(1, 2.2 - pp.age * 1.4)), false, big, pp);
+      const onHalf = pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'close';
+      const at = onHalf ? [hb.x + hb.w / 2, hb.y + hb.h * 0.45, 0] : toScreen(pp.x, pp.y);
+      placeWords(lines, at, onHalf ? hb.w / 2 + 14 + pp.age * 10 : 8 + pp.age * 16, people, placed, Math.max(0, Math.min(1, 2.2 - pp.age * 1.4)), false, big, pp, onHalf);
     }
     layout = { people, words: placed, half: people[cast.findIndex((c) => c.half)], cones, popups: placed.length };
-    // ALARM and up, red spills in at the edges; in the last ten seconds it throbs.
-    const left = secondsLeft(run);
-    if ((left <= 10 || run.patrol >= 1.55) && !run.over) {
-      // Kept faint, so it never competes with the cones.
-      const pulse = left <= 10 ? 0.12 + 0.07 * Math.sin(t * 10) : 0.07 + 0.02 * Math.sin(t * 5);
-      const v = ctx.createRadialGradient(640, 408, 340, 640, 408, 760);
-      v.addColorStop(0, 'rgba(255,40,20,0)');
-      v.addColorStop(1, `rgba(255,40,20,${pulse})`);
-      ctx.fillStyle = v;
-      ctx.fillRect(0, PANEL.height, VIEW.width, VIEW.height - PANEL.height);
-    }
     if (run.flash > 0) {
       ctx.fillStyle = `rgba(255,245,210,${run.flash * 0.45})`;
       ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -712,10 +673,8 @@ export function createRenderer(canvas) {
 
   /** The HUD band: $ IN THE VAN and what's in the bags, the clock, PATROL xN.NN with its named stage. */
   function drawHud(run, best, t) {
-    // The controls, for the first seconds of a job, low on the floor and clear of everyone.
-    // One fixed place, low in the middle of the floor, away from where HALF starts; it steps aside
-    // (hides) while HALF walks under it.
-    const text = 'ARROWS / WASD sneak  ·  bags go in the van  ·  M mute';
+    // The controls, for the first seconds, hidden while HALF is under them.
+    const text = 'ARROWS move  ·  SPACE / SHIFT dash (costs a bag)  ·  bags go in the van';
     const m = measure(ctx, text, 22);
     const bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 28;
     const box = { x: 640 - bw / 2, y: 672, w: bw, h: 40 };
@@ -784,7 +743,7 @@ export function createRenderer(canvas) {
   /** The title screen: HALF pinned in the beam under the tower of bags, the title, one key, the hook. */
   function drawTitle(run, t) {
     drawNightTitle(ctx, VIEW.width, VIEW.height, t);
-    keyButton(40, 436, 'PRESS SPACE', t, true);
+    keyButton(40, 470, 'PRESS SPACE', t, true);
   }
 
   /** The one bright key prompt, used on the title and on game over; `left` puts its left edge at x. */
@@ -810,15 +769,13 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  /** Game over: this run's story in big tiles over the frozen final moment. */
-  /** The haul coming down: green notes spilling from the top and fluttering to the floor. */
+  /** The haul coming down: green notes fluttering to the floor. */
   function fallingNotes(since) {
     for (let i = 0; i < 26; i += 1) {
       const seedX = (i * 397) % 1280;
       const speed = 150 + ((i * 53) % 90);
       const y = -60 + ((since * speed + i * 211) % 840);
       const x = seedX + Math.sin(since * 2 + i) * 40;
-      // They fall at the photo's edges and the margins, never across the face or the score tiles.
       if (x > 590 && x < 1270 && y > 160 && y < 700) continue;
       if (x > 90 && x < 520 && y > 560 && y < 700) continue;
       // HALF's face (left) and the guard's (right) in the photo.
@@ -838,17 +795,13 @@ export function createRenderer(canvas) {
     }
   }
 
-  /**
-   * Game over. `since` is the seconds since the run ended: the notes keep falling and the
-   * camera's flash goes off again every few seconds.
-   */
+  /** Game over, `since` seconds after the run ended. */
   function drawGameOver(run, best, isNewBest, t, since = 1) {
     drawWorld(run, t);
     ctx.fillStyle = 'rgba(8,12,22,0.84)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     const caught = run.endReason === 'caught';
-    // The arrest photo: HALF in the plate under a hard flash, the height chart behind, the
-    // placard naming who made the arrest (or the van leaving without them).
+    // The kerb picture and the placard.
     const fx = 304;
     const photo = { x: 24, y: 24, w: 560, h: 672 };
     // The torch flares every 2.4 s, as if the camera flash went off again.
@@ -877,16 +830,13 @@ export function createRenderer(canvas) {
     const hg = ctx.createLinearGradient(0, -92, 0, 0);
     hg.addColorStop(0, caught ? '#ffd0a0' : '#fff2a8');
     hg.addColorStop(1, caught ? '#ff3b1e' : '#f08a12');
-    // Measured as drawn (slant, outline and drop shadow included) and fitted between x 612 and
-    // the tiles' right edge at 1252. CAUGHT fits at its full 120 px; longer words shrink, outline
-    // and shadow in proportion.
+    // Measured as drawn and fitted between x 612 and 1252.
     const word = caught ? 'CAUGHT' : "TIME'S UP";
     const slant = 0.18;
     const headSize = fitSize(120, 1252 - 612, (s) => {
       const k = s / 120;
       const m = measure(ctx, word, s);
       const half = 10 * k;
-      // x' = x - slant * y: the tops of the letters lean right. The shadow sits 8 px lower right.
       return 8 * k + m.actualBoundingBoxRight + half + slant * (m.actualBoundingBoxAscent + half - 8 * k);
     });
     ctx.save();
