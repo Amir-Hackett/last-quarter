@@ -18,7 +18,7 @@ const GUARD = { x: 120, y: 470, s: 1.05 };
 const TORCH = { x: GUARD.x + 352 * GUARD.s, y: GUARD.y + 25 * GUARD.s, angle: -1.1, half: 0.15 };
 
 /** A closed smooth curve through the points (Catmull-Rom as Béziers). */
-function smooth(ctx, pts) {
+export function smooth(ctx, pts) {
   const n = pts.length;
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
@@ -32,7 +32,7 @@ function smooth(ctx, pts) {
   ctx.closePath();
 }
 
-function poly(ctx, pts) {
+export function poly(ctx, pts) {
   ctx.beginPath();
   ctx.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
@@ -40,7 +40,7 @@ function poly(ctx, pts) {
 }
 
 /** Fill a shape, then ink its edge. */
-function inked(ctx, shape, fill, width = 6) {
+export function inked(ctx, shape, fill, width = 6) {
   shape();
   ctx.fillStyle = fill;
   ctx.fill();
@@ -53,7 +53,7 @@ function inked(ctx, shape, fill, width = 6) {
 }
 
 /** A rim of light along a shape's edge on the side the light comes from ((lx, ly) points to the light). */
-function rim(ctx, shape, lx, ly, width, color = AMBER) {
+export function rim(ctx, shape, lx, ly, width, color = AMBER) {
   ctx.save();
   shape();
   ctx.clip();
@@ -67,7 +67,7 @@ function rim(ctx, shape, lx, ly, width, color = AMBER) {
 }
 
 /** Halftone dots over a box (inside the current clip), each of radius `size(x, y)`. */
-function dots(ctx, x0, y0, x1, y1, step, size, color) {
+export function dots(ctx, x0, y0, x1, y1, step, size, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
   for (let y = y0; y <= y1; y += step) {
@@ -106,7 +106,7 @@ function beam(ctx, x, y, a, h, len) {
 }
 
 /** A hot torch flare: a white star in an amber halo. */
-function flare(ctx, x, y, r) {
+export function flare(ctx, x, y, r) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.2);
   g.addColorStop(0, 'rgba(255,255,245,1)');
   g.addColorStop(0.25, 'rgba(255,226,150,0.9)');
@@ -154,7 +154,7 @@ function backdrop(ctx, w, h, disc) {
 }
 
 /** A banknote sticking out, green with a pale band. */
-function note(ctx, x, y, w, rot) {
+export function note(ctx, x, y, w, rot) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
@@ -582,7 +582,7 @@ function guardSilhouette(ctx, x, y, s) {
 }
 
 /** Heavy comic lettering: an ink drop, an ink edge, a fill, leaning forward. */
-function letters(ctx, text, x, y, size, fill) {
+export function letters(ctx, text, x, y, size, fill) {
   ctx.save();
   ctx.translate(x, y);
   ctx.transform(1, 0, -0.12, 1, 0, 0);
@@ -601,7 +601,7 @@ function letters(ctx, text, x, y, size, fill) {
   ctx.restore();
 }
 
-function caption(ctx, text, x, y, size, fill = CREAM) {
+export function caption(ctx, text, x, y, size, fill = CREAM) {
   ctx.save();
   ctx.font = `900 ${size}px ${FONT}`;
   ctx.textAlign = 'left';

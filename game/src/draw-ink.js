@@ -4,7 +4,8 @@
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
 import { CONE, coneRange, conePolygon, torchOf } from './guard-cones.js';
 import { CASH, drawCrew, drawGuard, drawHalf, drawLoot, halfTop } from './people-front.js';
-import { drawArrest, drawFaceTitle, holdall } from './cover-face.js';
+import { drawArrest, holdall } from './cover-face.js';
+import { drawLungeTitle } from './cover-lunge.js';
 import { DRILL, FIELD, FLOOR_VIEW, GUARDS, PANEL, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, toScreen } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
@@ -674,20 +675,20 @@ export function createRenderer(canvas) {
     });
   }
 
-  /** The title screen: HALF facing us with the cash, a guard's beam just missing, the title, the hook, one key. */
+  /** The title screen: HALF lunging under the bags, the guard's hand closing, the title, one key, the hook. */
   function drawTitle(run, t) {
-    drawFaceTitle(ctx, VIEW.width, VIEW.height, t);
-    keyButton(200, 560, 'PRESS SPACE', t);
+    drawLungeTitle(ctx, VIEW.width, VIEW.height, t);
+    keyButton(40, 468, 'PRESS SPACE', t, true);
   }
 
-  /** The one bright key prompt, used on the title and on game over. */
-  function keyButton(x, y, text, t) {
+  /** The one bright key prompt, used on the title and on game over; `left` puts its left edge at x. */
+  function keyButton(x, y, text, t, left = false) {
     const pulse = 1 + Math.sin(t * 5) * 0.04;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(pulse, pulse);
     ctx.font = `900 46px ${FONT}`;
     const half = ctx.measureText(text).width / 2 + 34;
+    ctx.translate(left ? x + half * 1.04 : x, y);
+    ctx.scale(pulse, pulse);
     ctx.fillStyle = INK;
     ctx.beginPath();
     ctx.roundRect(-half + 8, -40, half * 2, 82, 18);
