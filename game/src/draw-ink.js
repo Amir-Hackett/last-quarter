@@ -4,8 +4,7 @@
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
 import { CONE, coneRange, conePolygon, torchOf } from './guard-cones.js';
 import { CASH, drawCrew, drawGuard, drawHalf, drawLoot, halfTop } from './people-front.js';
-import { drawArrestPhoto } from './plate-mask.js';
-import { drawFaceTitle, holdall } from './cover-face.js';
+import { drawArrest, drawFaceTitle, holdall } from './cover-face.js';
 import { DRILL, FIELD, FLOOR_VIEW, GUARDS, PANEL, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, toScreen } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
@@ -472,6 +471,17 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = GOLD;
     ctx.lineWidth = 4;
     ctx.stroke();
+    ctx.setLineDash([]);
+    // EXIT painted on the bay floor above the van, with an arrow down into its doors.
+    const ey = VAN.y - 178;
+    ctx.fillStyle = GOLD;
+    ctx.beginPath();
+    ctx.roundRect(VAN.x - 112, ey - 30, 150, 52, 8);
+    ctx.fill();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    outlinedText(ctx, 'EXIT', VAN.x - 37, ey + 12, 38, INK, { align: 'center', width: 0.1 });
     ctx.restore();
     const walls = wallsOf(run);
     run.guards.forEach((w, i) => { if (w.active) drawBeam(run, w, i, walls); });
@@ -597,10 +607,10 @@ export function createRenderer(canvas) {
     outlinedText(ctx, `$${money(run.banked)}`, 18, 72, 54, GOLD, { width: 2, stroke: INK });
     const sack = carrying(run);
     ctx.font = `900 54px ${FONT}`;
-    const bw = ctx.measureText(`$${money(run.banked)}`).width;
+    const bx = Math.max(32 + ctx.measureText(`$${money(run.banked)}`).width, 170);
     if (sack > 0) {
-      outlinedText(ctx, `+$${money(sack)}`, 32 + bw, 46, 30, CASH, { width: 0.1 });
-      outlinedText(ctx, 'IN THE BAGS', 32 + bw, 72, 20, CASH, { width: 0.1 });
+      outlinedText(ctx, `+$${money(sack)}`, bx, 46, 30, CASH, { width: 0.1 });
+      outlinedText(ctx, 'IN THE BAGS', bx, 72, 20, CASH, { width: 0.1 });
     }
     // The 60-second clock.
     const left = secondsLeft(run);
@@ -678,9 +688,10 @@ export function createRenderer(canvas) {
       const speed = 150 + ((i * 53) % 90);
       const y = -60 + ((since * speed + i * 211) % 840);
       const x = seedX + Math.sin(since * 2 + i) * 40;
-      // They fall in front of the photo and the margins, never across the score tiles.
+      // They fall at the photo's edges and the margins, never across the face or the score tiles.
       if (x > 590 && x < 1270 && y > 160 && y < 700) continue;
       if (x > 90 && x < 520 && y > 560 && y < 700) continue;
+      if (x > 150 && x < 460 && y > 60) continue;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.sin(since * 3 + i * 1.7) * 1.2);
@@ -714,7 +725,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#4c5874';
     ctx.fill();
     ctx.clip();
-    // Height chart: ruled lines with feet marked.
+    // Height chart: ruled lines behind.
     ctx.strokeStyle = 'rgba(10,16,32,0.5)';
     ctx.lineWidth = 3;
     for (let i = 0; i < 17; i += 1) {
@@ -723,7 +734,6 @@ export function createRenderer(canvas) {
       ctx.moveTo(photo.x, y);
       ctx.lineTo(photo.x + (i % 2 ? 44 : photo.w), y);
       ctx.stroke();
-      if (i % 2 === 0) outlinedText(ctx, `${7 - i / 2}'`, photo.x + photo.w - 14, y - 6, 20, 'rgba(10,16,32,0.75)', { align: 'right', width: 0.1 });
     }
     // The flash: a hard amber-white burst on the wall behind, falling off fast. It flares when the
     // flash fires (every 2.4 s) — on the wall only, so HALF stays hard black and bone white.
@@ -738,14 +748,9 @@ export function createRenderer(canvas) {
     // The floor of the booking room, the haul dumped round HALF's feet: bags and loose notes.
     ctx.fillStyle = '#1a2236';
     ctx.fillRect(photo.x, 600, photo.w, photo.h);
-    // The hard shadow the flash throws on the wall, behind and to the left, then HALF.
-    ctx.save();
-    ctx.filter = 'brightness(0)';
-    ctx.globalAlpha = 0.5;
-    drawArrestPhoto(ctx, fx - 50, 452, 1.1, caught);
-    ctx.restore();
-    drawArrestPhoto(ctx, fx, 440, 1.1, caught);
-    for (const [bx, by, rx, rot] of [[86, 560, 74, -0.25], [520, 566, 70, 0.3], [150, 640, 86, 0.08], [470, 644, 90, -0.1]]) holdall(ctx, bx, by, rx, rx * 0.5, rot, [0, -1], 3);
+    // HALF under the flash, hands up, the guard who took them looming behind, torch up.
+    drawArrest(ctx, fx, 352, 0.6, caught ? 0.3 : -0.6);
+    for (const [bx, by, rx, rot] of [[96, 640, 80, -0.2], [512, 646, 76, 0.24]]) holdall(ctx, bx, by, rx, rx * 0.5, rot, [0, -1], 3);
     for (let i = 0; i < 9; i += 1) {
       ctx.save();
       ctx.translate(200 + ((i * 131) % 230), 600 + ((i * 47) % 70));
@@ -759,20 +764,6 @@ export function createRenderer(canvas) {
       ctx.strokeRect(-17, -9, 34, 18);
       ctx.restore();
     }
-    ctx.restore();
-    // The flashgun itself, top right of the photo, its star bigger while it fires.
-    const star = 26 + 60 * pop;
-    ctx.save();
-    ctx.translate(photo.x + photo.w - 54, photo.y + 54);
-    ctx.fillStyle = `rgba(255,${200 + 55 * pop},${110 + 130 * pop},${0.7 + 0.3 * pop})`;
-    ctx.beginPath();
-    for (let k = 0; k < 16; k += 1) {
-      const r = k % 2 ? star * 0.3 : star;
-      const a = (Math.PI * k) / 8;
-      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    ctx.closePath();
-    ctx.fill();
     ctx.restore();
     ctx.strokeStyle = INK;
     ctx.lineWidth = 12;

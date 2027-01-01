@@ -412,14 +412,24 @@ export function drawFrontMask(ctx, cx, cy, rx, ry, look) {
  * mask 248 px wide). `light` points to the key light behind; `hand` +1 raises the glove on our
  * right; `look` turns the eyes.
  */
-function drawHalfFront(ctx, x, y, s, light, hand, look) {
+function drawHalfFront(ctx, x, y, s, light, hand, look, arrest = false) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
   // The pile rises behind the glove's shoulder, leaving the hood's top against the light.
-  holdall(ctx, hand * 250, -250, 150, 74, hand * 0.12, light, 3);
-  holdall(ctx, hand * 300, -110, 165, 80, -hand * 0.1, light, 4);
-  holdall(ctx, hand * 290, 40, 160, 80, hand * 0.16, light, 3);
+  if (!arrest) {
+    holdall(ctx, hand * 250, -250, 150, 74, hand * 0.12, light, 3);
+    holdall(ctx, hand * 300, -110, 165, 80, -hand * 0.1, light, 4);
+    holdall(ctx, hand * 290, 40, 160, 80, hand * 0.16, light, 3);
+  } else {
+    // Both arms up from the shoulders, gloves open beside the hood.
+    for (const side of [-1, 1]) {
+      const arm = () => smooth(ctx, [[side * 200, 230], [side * 330, 200], [side * 420, 40], [side * 410, -150], [side * 300, -150], [side * 300, 20], [side * 230, 120]]);
+      inked(ctx, arm, INK2, 8);
+      rim(ctx, arm, side, -0.5, 9);
+      openGlove(ctx, side * 352, -214, side);
+    }
+  }
   // Shoulders and chest: one black mass, cut off by the frame.
   const torso = () => smooth(ctx, [[-150, 120], [-300, 200], [-390, 330], [-430, 600], [430, 600], [390, 330], [300, 200], [150, 120], [0, 150]]);
   inked(ctx, torso, INK2, 8);
@@ -463,6 +473,10 @@ function drawHalfFront(ctx, x, y, s, light, hand, look) {
   smooth(ctx, [[0, -172], [100, -158], [150, -80], [160, 30], [130, 130], [60, 178], [0, 186], [-60, 178], [-130, 130], [-160, 30], [-150, -80], [-100, -158]]);
   ctx.fill();
   drawFrontMask(ctx, 0, 0, 124, 158, look);
+  if (arrest) {
+    ctx.restore();
+    return;
+  }
   // The forearm up from below the frame, the glove holding the brick by the face.
   const arm = () => smooth(ctx, [[hand * 250, 600], [hand * 230, 330], [hand * 255, 170], [hand * 345, 160], [hand * 380, 330], [hand * 400, 600]]);
   inked(ctx, arm, INK2, 8);
@@ -470,6 +484,63 @@ function drawHalfFront(ctx, x, y, s, light, hand, look) {
   cashBrick(ctx, hand * 300, 40, 190, 110, hand * -0.16);
   gloveGrip(ctx, hand * 300, 80, hand);
   ctx.restore();
+}
+
+/** A glove raised open, palm to us, fingers splayed: (x, y) the palm's centre, side -1 our left. */
+function openGlove(ctx, x, y, side) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(side, 1);
+  ctx.rotate(0.14);
+  const palm = () => { ctx.beginPath(); ctx.roundRect(-54, -26, 112, 96, 26); };
+  [78, 100, 96, 76].forEach((len, k) => {
+    const fx = -50 + k * 27;
+    inked(ctx, () => { ctx.beginPath(); ctx.roundRect(fx, -len - 10, 26, len + 30, 13); }, '#1d1510', 6);
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(fx + 6, -len - 2);
+    ctx.lineTo(fx + 20, -len - 2);
+    ctx.stroke();
+  });
+  inked(ctx, () => poly(ctx, [[-50, 30], [-96, -20], [-84, -40], [-40, -4]]), '#1d1510', 6);
+  inked(ctx, palm, '#1d1510', 6);
+  rim(ctx, palm, 0, -1, 5);
+  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-50, 64, 104, 40, 8); }, '#2c221a', 6);
+  ctx.restore();
+}
+
+/**
+ * The arrest: HALF front on under the flash, hands up, a guard's dark shape behind with its torch
+ * flaring past HALF's shoulder. (x, y) is the centre of the mask, s the scale (1: mask 248 px wide).
+ */
+export function drawArrest(ctx, x, y, s, look) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  // The guard looms behind, front on: shoulders wider than HALF's raised arms, the cap's peak
+  // over a hard brow, the torch up at the shoulder.
+  const coat = '#0c0d14';
+  ctx.translate(-30, 40);
+  ctx.scale(0.88, 0.88);
+  const body = () => smooth(ctx, [[-130, -300], [-380, -250], [-560, -120], [-600, 300], [600, 300], [560, -120], [380, -250], [130, -300], [0, -290]]);
+  inked(ctx, body, coat, 7);
+  rim(ctx, body, 0, -1, 10);
+  const head = () => smooth(ctx, [[-84, -300], [-96, -380], [-88, -450], [0, -470], [88, -450], [96, -380], [84, -300], [40, -270], [-40, -270]]);
+  inked(ctx, head, coat, 7);
+  rim(ctx, head, 0, -1, 8);
+  ctx.fillStyle = HOT;
+  for (const side of [-1, 1]) poly(ctx, [[side * 20, -406], [side * 66, -414], [side * 60, -398], [side * 22, -396]]);
+  ctx.fill();
+  const cap = () => poly(ctx, [[-96, -446], [-110, -540], [110, -540], [96, -446], [150, -420], [-150, -420]]);
+  inked(ctx, cap, '#10121c', 7);
+  rim(ctx, cap, 0, -1, 7);
+  ctx.fillStyle = AMBER;
+  poly(ctx, [[-16, -526], [16, -526], [20, -488], [0, -474], [-20, -488]]);
+  ctx.fill();
+  ctx.restore();
+  drawHalfFront(ctx, x, y, s, [0, -1], 1, look, true);
+  flare(ctx, x + 250 * s, y - 330 * s, 90 * s);
 }
 
 /** A guard in black silhouette, in profile facing right, torch held out ahead. (x, y) is the neck. */

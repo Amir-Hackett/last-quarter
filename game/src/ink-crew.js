@@ -1,7 +1,6 @@
 // The hardware, inked in code: the ceiling camera, the getaway van with NEW at the wheel, the
-// drill rig on the vault door, the door itself. (People are in people-topdown.js; the mask in plate-mask.js.)
+// drill rig on the vault door, the door itself. (People are in people-front.js.)
 // Heavy black ink, no light outlines.
-import { drawPlateMask } from './plate-mask.js';
 
 export const INK = '#120d0a';
 export const PAPER = '#fff1d6';
@@ -88,7 +87,12 @@ export function drawVan(ctx, x, y, w, h, t, opts = {}) {
   ctx.fillStyle = '#0b0807';
   ellipse(ctx, x + w * 0.17, y + h * 0.34, 15, 17);
   ctx.fill();
-  drawPlateMask(ctx, x + w * 0.17 - 8, y + h * 0.34, 6, 10, -Math.PI / 2, 'new');
+  // The thin amber crescent on NEW's black plate.
+  ctx.strokeStyle = AMBER;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(x + w * 0.17 + 2, y + h * 0.34, 9, Math.PI * 0.6, Math.PI * 1.4);
+  ctx.stroke();
 }
 
 /** The drill rig clamped on the vault door: a timer ring of its progress, sparks while it bites. */
