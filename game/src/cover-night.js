@@ -725,7 +725,7 @@ export function paintNight(ctx, w, h, comp) {
   ctx.stroke();
   ctx.restore();
   // Outside the beam the figures sink into blue (the guard less: the vault lights him from behind).
-  for (const [c, dark] of [[guard, 0.32], [fig, 0.5]]) {
+  for (const [c, dark] of [[guard, 0.18], [fig, 0.5]]) {
     const l = c.getContext('2d');
     l.globalCompositeOperation = 'source-atop';
     l.fillStyle = `rgba(8,16,60,${dark})`;

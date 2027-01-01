@@ -898,7 +898,8 @@ export function createRenderer(canvas) {
     // One huge number: the haul, once.
     const haul = `$${money(run.banked)}`;
     outlinedText(ctx, 'IN THE VAN', 616, 222, 28, AMBER, { width: 0.1 });
-    const hs = fitSize(176, 1252 - 616, (s) => {
+    // (Under a NEW BEST banner the number stays low enough to clear it.)
+    const hs = fitSize(isNewBest ? 136 : 176, 1252 - 616, (s) => {
       const m = measure(ctx, haul, s);
       return m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 6;
     });
@@ -920,7 +921,7 @@ export function createRenderer(canvas) {
       ctx.fill();
       outlinedText(ctx, 'NEW BEST!', 0, 8, 40, INK, { align: 'center', width: 0.1 });
       ctx.restore();
-    } else outlinedText(ctx, `BEST $${money(best)}`, 616, 436, 26, PAPER, { width: 0.1 });
+    } else outlinedText(ctx, `BEST $${money(best)}`, 1252, 222, 28, PAPER, { align: 'right', width: 0.1 });
     // The rank, a rubber stamp in words that say what the job was.
     const rank = rankFor(run.banked);
     ctx.save();
