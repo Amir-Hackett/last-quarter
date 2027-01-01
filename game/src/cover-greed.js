@@ -345,7 +345,7 @@ export function duffel(ctx, x, y, rx, ryIn, rot, leak = false) {
   ctx.beginPath();
   ctx.ellipse(rx * 0.45, -ry * 0.45, rx * 0.6, ry * 0.5, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(70,50,20,0.4)';
+  ctx.fillStyle = 'rgba(70,50,20,0.5)';
   ctx.fillRect(-rx, ry * 0.35, rx * 2, ry);
   ctx.restore();
   ctx.strokeStyle = INK;
@@ -702,7 +702,7 @@ export function drawGreedTitle(ctx, w, h, t) {
   drawGuard(ctx, t);
   drawLeak(ctx, t);
   drawRunner(ctx, t);
-  glow(760, 300, [20, 260], 'rgba(255,200,110,0.5)', 'rgba(255,150,40,0)', 'lighter');
+  glow(760, 300, [20, 260], 'rgba(255,200,110,0.2)', 'rgba(255,150,40,0)', 'lighter');
   ctx.restore();
   glow(640, 380, [320, 900], 'rgba(0,0,8,0)', 'rgba(0,0,8,0.6)');
   drawLettering(ctx);

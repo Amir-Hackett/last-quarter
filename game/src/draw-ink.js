@@ -67,7 +67,7 @@ function floorRooms(ctx, lit) {
 /** What stands in each room, drawn flat (none of it stops anyone). */
 function furniture(ctx, lit) {
   // Low in contrast: every piece half-way to the floor, soft ink, a faint shadow.
-  const L = (c) => mix(mix(c, '#8a9a98', 0.5), WARM, lit ? 0.5 : 0);
+  const L = (c) => mix(mix(c, '#8a9a98', 0.7), WARM, lit ? 0.5 : 0);
   const soft = (w) => {
     ctx.strokeStyle = 'rgba(20,30,30,0.5)';
     ctx.lineWidth = w;
@@ -676,7 +676,8 @@ export function createRenderer(canvas) {
           ctx.fill();
         }
       }
-      drawLoot(ctx, l.x, l.y, l.kind, l.dropped ? 36 : 42, Math.hypot(l.x - p.x, l.y - p.y) < 140, l.dropped, 0, 0.5 + 0.5 * Math.abs(Math.sin(t * 0.8 + l.x)));
+      const near = Math.hypot(l.x - p.x, l.y - p.y) < 140;
+      drawLoot(ctx, l.x, l.y, l.kind, l.dropped ? 36 : 42, near, l.dropped, 0, near ? 0.5 + 0.5 * Math.abs(Math.sin(t * 0.8 + l.x)) : 0);
     }
     const cast = castOf(run, t).sort((a, b) => a.y - b.y);
     for (const c of cast) c.draw();
@@ -752,7 +753,7 @@ export function createRenderer(canvas) {
       const big = pp.tone === 'risk' || pp.tone === 'bank' || pp.tone === 'gold';
       const fill = pp.tone === 'risk' ? '#ffe36b' : pp.tone === 'bank' ? GOLD : pp.tone === 'close' || pp.tone === 'hear' ? '#ff8a6b' : pp.tone === 'gold' ? '#fff1c0' : GOLD;
       const [first, second] = pp.text.split('|');
-      const lines = [[first, big ? 34 : 26, fill], ...(second ? [[second, 17, PAPER]] : [])];
+      const lines = [[first, big ? 28 : 24, fill], ...(second ? [[second, 16, PAPER]] : [])];
       // Grabs and close calls beside HALF with a clear gap; the rest where they happened.
       const hb = people[cast.findIndex((c) => c.half)];
       const onHalf = pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'close';

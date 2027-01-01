@@ -28,19 +28,24 @@ function inPolygon(pts, x, y) {
   return inside;
 }
 
-/** FULL RESPONSE, guards apart, HALF walking under a tall pile, a beam on the bags (not on HALF), three beams out. */
+/** ALARM, guards apart, HALF alone walking under a tall pile, one beam's edge at the bags, the others clear. */
 export function openMoment(r) {
   const p = r.player;
-  if (r.over || r.flash > 0.05 || r.stage !== 'FULL RESPONSE' || p.dash > 0 || pileCount(p.weight) < 4 || !p.moving) return false;
+  if (r.over || r.flash > 0.05 || r.stage !== 'ALARM' || p.dash > 0 || pileCount(p.weight) < 4 || !p.moving) return false;
   const walls = wallsOf(r);
-  const on = r.guards.filter((w) => w.active && w.arrive >= 1);
-  if (on.some((a) => on.some((b) => a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 130))) return false;
+  const on = r.guards.filter((w) => w.active);
+  // The four ALARM guards and the camera at most, apart; nothing (guard, loot) within 95 of HALF.
+  if (on.filter((w) => w.kind !== 'camera').length > 4 || on.some((a) => on.some((b) => a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 130))) return false;
+  if ([...on, ...r.loot].some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 95 + (q.kind ? 20 : 45))) return false;
   const cones = on.map((w) => conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18));
   // No two beams overlap (no corner of one inside another).
   if (cones.some((c, i) => cones.some((e, j) => i !== j && c.some((v, k) => k % 2 === 0 && inPolygon(e, v, c[k + 1]))))) return false;
   const b = p.back ?? p.face;
   const d = halfReach(p.weight) * 0.75;
-  return cones.length >= 3 && !cones.some((c) => inPolygon(c, p.x, p.y)) && cones.some((c) => inPolygon(c, p.x - Math.cos(b) * d, p.y - Math.sin(b) * d));
+  const pile = cones.filter((c) => inPolygon(c, p.x - Math.cos(b) * d, p.y - Math.sin(b) * d));
+  // One beam's edge at the bags; every other beam keeps 95 off HALF all round.
+  const ring = [...Array(16)].map((_, k) => [p.x + Math.cos(k * 0.39) * 95, p.y + Math.sin(k * 0.39) * 95]);
+  return cones.length >= 3 && pile.length === 1 && !cones.some((c) => inPolygon(c, p.x, p.y)) && !cones.some((c) => c !== pile[0] && ring.some(([x, y]) => inPolygon(c, x, y)));
 }
 
 /** Stage the named scene: { screen, run, t, best }. */
