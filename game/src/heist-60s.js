@@ -1,8 +1,9 @@
-// Last Quarter: a 60-second top-down stealth heist. Sneak past torch and camera cones; every bag
-// pays more and slows you down; the patrol speed (PATROL xN.NN) climbs all minute; only bags
-// thrown in the van count. Title -> the job -> game over (caught, or the clock runs out) -> Space
-// for a fresh run. The rules advance in fixed 1/60 s steps from a
-// seed; the screen is drawn from the run each frame.
+// Last Quarter: a 60-second stealth heist on one bank floor, all in view. The player is HALF, in
+// the half-black mask; the hazards are the guards' torch cones and a camera; every bag pays more
+// and slows you down; the score is what is IN THE VAN; the patrol speed (PATROL xN.NN) climbs all
+// minute through four stages, and in the last quarter a sergeant sweeps the van. Keep the vault
+// drill running and the vault opens for gold. Title -> the job -> game over -> Space, again.
+// The rules advance in fixed 1/60 s steps from a seed; the screen is drawn from the run each frame.
 //
 // ?seed=N fixes the run. ?shot=title|play|end (with &seed=N) stages that screenshot and sets
 // window.__shotReady once it is painted.

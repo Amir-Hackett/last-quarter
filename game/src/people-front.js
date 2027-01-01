@@ -7,7 +7,6 @@
 
 const INK = '#0a0705';
 const AMBER = '#ffb52e';
-const HOT = '#fff2cc';
 /** Cash is the one green thing in the game. */
 export const CASH = '#3fd07e';
 const CANVAS = '#c79d5e';
@@ -356,5 +355,3 @@ export function drawLoot(ctx, x, y, kind, s, near = false) {
   }
   ctx.restore();
 }
-
-export { HOT };
