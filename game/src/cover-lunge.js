@@ -298,14 +298,26 @@ function halfLunge(ctx, x, y, s, light, bags) {
 }
 
 /** HALF's face in the hood's opening: the plate, and sweat flying off (drawn over the beam's tint). */
-function halfFace(ctx, x, y, s, look) {
+function halfFace(ctx, x, y, s, look, crack = 0, slip = 0) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(s, s);
   ctx.fillStyle = '#060404';
   smooth(ctx, [[0, -104], [62, -92], [92, -40], [90, 30], [64, 92], [10, 110], [-48, 92], [-84, 40], [-88, -30], [-60, -86]]);
   ctx.fill();
-  fearMask(ctx, 8, 6, 70, 92, look);
+  if (slip) {
+    // The plate knocked askew: a strip of the face behind shows at the edge, one wide eye in it.
+    inked(ctx, () => smooth(ctx, [[30, -60], [86, -40], [88, 30], [60, 80], [40, 20]]), SKIN_SHADE, 4);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.ellipse(68, -8, 13, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1c0e06';
+    ctx.beginPath();
+    ctx.arc(66, -8, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  fearMask(ctx, 8 - slip * 60, 6 + slip * 20, 70, 92, look, crack, slip);
   sweat(ctx, [[-118, -70, 11, -0.9], [-150, -20, 8, -1.2], [-100, -128, 9, -0.5], [-165, -95, 7, -1.0], [138, -105, 8, 0.7]]);
   ctx.restore();
 }
@@ -521,4 +533,93 @@ export function drawLungeTitle(ctx, w, h, t, comp = COMPS.B) {
   }
   ctx.drawImage(stills.get(key), 0, 0);
   flare(ctx, comp.torch.x, comp.torch.y, 26 + Math.sin(t * 17) * 4 + Math.sin(t * 5.3) * 3);
+}
+
+/** A fist closed on cloth: knuckles, a thumb over them, the cuff behind. Pointing along `a`. */
+function fist(ctx, x, y, s, a) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(a);
+  ctx.scale(s, s);
+  inked(ctx, () => { ctx.beginPath(); ctx.roundRect(-70, -26, 34, 52, 8); }, '#2c4270', 5);
+  inked(ctx, () => smooth(ctx, [[-40, -30], [10, -36], [34, -18], [36, 18], [10, 34], [-40, 28]]), SKIN, 5);
+  ctx.strokeStyle = SKIN_SHADE;
+  ctx.lineWidth = 3;
+  for (const k of [-16, 0, 16]) {
+    ctx.beginPath();
+    ctx.moveTo(12, k - 6);
+    ctx.quadraticCurveTo(30, k, 12, k + 6);
+    ctx.stroke();
+  }
+  inked(ctx, () => smooth(ctx, [[-20, 8], [16, 14], [22, 26], [-14, 28]]), SKIN, 4);
+  ctx.restore();
+}
+
+/**
+ * The game-over photo, inside the box `p`. Caught: HALF seized by the collar mid-lunge, the plate
+ * knocked askew and cracked, shocked eyes behind it; the guard's whole face right behind, shouting,
+ * the torch full on both of them; a bag burst open in front, notes flying. Time up: HALF alone in
+ * the empty bay, mask on, eyes wide and cut hard left at where the van was, red tail-light glow
+ * fading, the bags dumped. `pop` (0-1) brightens the light when the camera flash fires.
+ */
+export function drawCaughtPanel(ctx, p, caught, pop) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(p.x, p.y, p.w, p.h);
+  ctx.clip();
+  ctx.fillStyle = caught ? '#121a2e' : '#0f1424';
+  ctx.fillRect(p.x, p.y, p.w, p.h);
+  const half = { x: p.x + 230, y: p.y + 330, s: 0.82 };
+  if (caught) {
+    const torch = { x: p.x + p.w - 30, y: p.y + 470 };
+    const guard = { x: p.x + 430, y: p.y + 190, s: 0.72 };
+    const glow = ctx.createRadialGradient(guard.x, guard.y, 20, guard.x, guard.y, 460 + 60 * pop);
+    glow.addColorStop(0, '#ffd27a');
+    glow.addColorStop(0.4, '#f39a22');
+    glow.addColorStop(1, 'rgba(18,26,46,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    guardFurious(ctx, guard.x, guard.y, guard.s, { x: half.x + 90, y: half.y + 60 }, torch);
+    if (!halfLayer) halfLayer = document.createElement('canvas');
+    halfLayer.width = ctx.canvas.width;
+    halfLayer.height = ctx.canvas.height;
+    const hc = halfLayer.getContext('2d');
+    halfLunge(hc, half.x, half.y, half.s, [1, -0.2], []);
+    // The torch full on HALF: a hard-edged wash over the near side.
+    hc.globalCompositeOperation = 'source-atop';
+    beamPath(hc, torch, half, 0.3, 700);
+    hc.fillStyle = `rgba(255,206,110,${0.38 + 0.15 * pop})`;
+    hc.fill();
+    hc.globalCompositeOperation = 'source-over';
+    ctx.drawImage(halfLayer, 0, 0);
+    halfFace(ctx, half.x, half.y, half.s, 0.15, 1, 0.3);
+    // The guard's hand closed on the back of the hood.
+    limb(ctx, [guard.x - 20, guard.y + 260], [guard.x - 40, guard.y + 190], [half.x + 136, half.y + 20], 30, 24, COAT, [-0.8, -0.6]);
+    fist(ctx, half.x + 104, half.y + 14, 0.8, Math.PI + 0.2);
+    flare(ctx, torch.x, torch.y, 30 + 16 * pop);
+    // One bag burst in front, the notes flying out of it.
+    canvasBag(ctx, p.x + 150, p.y + 560, 120, 70, -0.12, [0.6, -0.8], 7);
+    for (const [dx, dy, size, rot] of [[60, 470, 40, 0.6], [250, 500, 36, -0.8], [20, 400, 34, 1.2], [300, 430, 38, 0.2], [180, 420, 32, -1.3]]) note(ctx, p.x + dx, p.y + dy, size, rot);
+  } else {
+    // The bay, empty: the van's tail-lights going away at the left edge.
+    for (const ty of [300, 360]) {
+      const tl = ctx.createRadialGradient(p.x, p.y + ty, 4, p.x, p.y + ty, 240);
+      tl.addColorStop(0, 'rgba(255,70,40,0.9)');
+      tl.addColorStop(0.3, 'rgba(200,30,20,0.35)');
+      tl.addColorStop(1, 'rgba(60,10,10,0)');
+      ctx.fillStyle = tl;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+    }
+    const lamp = ctx.createRadialGradient(half.x + 80, p.y, 20, half.x + 80, p.y + 200, 520 + 60 * pop);
+    lamp.addColorStop(0, 'rgba(255,226,150,0.85)');
+    lamp.addColorStop(0.5, 'rgba(243,154,34,0.35)');
+    lamp.addColorStop(1, 'rgba(15,20,36,0)');
+    ctx.fillStyle = lamp;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    halfLunge(ctx, half.x + 40, half.y, half.s, [0, -1], []);
+    halfFace(ctx, half.x + 40, half.y, half.s, -1);
+    canvasBag(ctx, p.x + 420, p.y + 560, 120, 72, 0.1, [0, -1]);
+    canvasBag(ctx, p.x + 170, p.y + 590, 110, 66, -0.2, [0, -1], 3);
+  }
+  ctx.restore();
 }

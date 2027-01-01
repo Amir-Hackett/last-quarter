@@ -4,8 +4,7 @@
 import { AMBER, GOLD, INK, PAPER, RED, drawCamera, drawDrill, drawVan, drawVaultDoor } from './ink-crew.js';
 import { CONE, coneRange, conePolygon, torchOf } from './guard-cones.js';
 import { CASH, drawCrew, drawGuard, drawHalf, drawLoot, halfTop } from './people-front.js';
-import { drawArrest, holdall } from './cover-face.js';
-import { drawLungeTitle } from './cover-lunge.js';
+import { drawCaughtPanel, drawLungeTitle } from './cover-lunge.js';
 import { DRILL, FIELD, FLOOR_VIEW, GUARDS, PANEL, SHUTTER, VAN, VAULT_DOOR, VIEW, WALLS, toScreen } from './bank-floor.js';
 import { PATROL_STAGES, RUN_SECONDS, canSee, carrying, rankFor, rattleRadius, secondsLeft, shutterClosed, wallsOf } from './stealth-run.js';
 
@@ -377,7 +376,7 @@ export function createRenderer(canvas) {
    * the first side where the box covers no person and no other word (or the least-covered side),
    * inside the screen below the panel. `plate` backs it with a dark plate, `burst` with a comic burst.
    */
-  function placeWords(lines, [ax, ay], gap, people, placed, alpha, plate = false, burst = false, sticky = null) {
+  function placeWords(lines, [ax, ay, tall = 0], gap, people, placed, alpha, plate = false, burst = false, sticky = null) {
     const widths = lines.map(([text, size]) => {
       const m = measure(ctx, text, size);
       return m.actualBoundingBoxLeft + m.actualBoundingBoxRight + size * 0.3;
@@ -387,7 +386,7 @@ export function createRenderer(canvas) {
     const spots = [];
     // Just above the anchor first, then up and to the sides, then beside, then further out, so a
     // clear place is nearly always found.
-    for (const g of [gap, gap + 60, gap + 140]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
+    for (const g of [gap, gap + 60, gap + 140]) spots.push([ax, ay - g - h / 2], [ax + w * 0.45, ay - g - h / 2], [ax - w * 0.45, ay - g - h / 2], [ax + g + w / 2, ay - h * 0.55], [ax - g - w / 2, ay - h * 0.55], [ax, ay + tall + g + h / 2], [ax + g + w / 2, ay + h * 0.5], [ax - g - w / 2, ay + h * 0.5]);
     const boxAt = ([cx, cy]) => {
       const x = Math.max(8, Math.min(VIEW.width - 8 - w, cx - w / 2));
       const y = Math.max(PANEL.height + 6, Math.min(VIEW.height - 6 - h, cy - h / 2));
@@ -399,7 +398,8 @@ export function createRenderer(canvas) {
       for (let i = 0; i <= 4; i += 1) for (let j = 0; j <= 2; j += 1) if (cones.some((c) => inside(c, b.x + (b.w * i) / 4, b.y + (b.h * j) / 2))) n += 1;
       return (n * b.w * b.h) / 15;
     };
-    const cost = (b) => people.reduce((s, q) => s + overlap(b, q), 0) + placed.reduce((s, q) => s + overlap(b, q), 0) + onCones(b);
+    // People first (a word on a person hides the game), then other words, then cones.
+    const cost = (b) => people.reduce((s, q) => s + overlap(b, q) * 4, 0) + placed.reduce((s, q) => s + overlap(b, q), 0) + onCones(b);
     let best = null;
     let bestCost = Infinity;
     const order = sticky && sticky.side !== undefined ? [sticky.side, ...spots.keys()] : [...spots.keys()];
@@ -584,10 +584,10 @@ export function createRenderer(canvas) {
       // Grabs and close calls sit just above HALF's head (or pile); banking by the van; the drill
       // and vault at the vault. Small, and never on a cone or a person.
       const hb = people[cast.findIndex((c) => c.half)];
-      const at = pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'close' ? [hb.x + hb.w / 2, hb.y] : toScreen(pp.x, pp.y);
+      const at = pp.tone === 'risk' || pp.tone === 'gold' || pp.tone === 'close' ? [hb.x + hb.w / 2, hb.y, hb.h] : toScreen(pp.x, pp.y);
       placeWords(lines, at, 8 + pp.age * 16, people, placed, Math.max(0, Math.min(1, 2.2 - pp.age * 1.4)), false, big, pp);
     }
-    layout = { people, words: placed, half: people[cast.findIndex((c) => c.half)] };
+    layout = { people, words: placed, half: people[cast.findIndex((c) => c.half)], cones, popups: placed.length };
     // ALARM and up, red spills in at the edges; in the last ten seconds it throbs.
     const left = secondsLeft(run);
     if ((left <= 10 || run.patrol >= 1.55) && !run.over) {
@@ -608,12 +608,13 @@ export function createRenderer(canvas) {
   /** The HUD band: $ IN THE VAN and what's in the bags, the clock, PATROL xN.NN with its named stage. */
   function drawHud(run, best, t) {
     // The controls, for the first seconds of a job, low on the floor and clear of everyone.
-    // One fixed place, low in the middle of the floor, away from where HALF starts.
-    if (run.time < 4 && layout) {
-      const text = 'ARROWS / WASD sneak  ·  bags go in the van  ·  M mute';
-      const m = measure(ctx, text, 22);
-      const bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 28;
-      const box = { x: 640 - bw / 2, y: 672, w: bw, h: 40 };
+    // One fixed place, low in the middle of the floor, away from where HALF starts; it steps aside
+    // (hides) while HALF walks under it.
+    const text = 'ARROWS / WASD sneak  ·  bags go in the van  ·  M mute';
+    const m = measure(ctx, text, 22);
+    const bw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 28;
+    const box = { x: 640 - bw / 2, y: 672, w: bw, h: 40 };
+    if (run.time < 4 && layout && !(layout.people || []).some((q) => overlap(box, q) > 0)) {
       layout.words.push(box);
       ctx.save();
       ctx.globalAlpha = Math.min(1, 4 - run.time);
@@ -715,7 +716,9 @@ export function createRenderer(canvas) {
       // They fall at the photo's edges and the margins, never across the face or the score tiles.
       if (x > 590 && x < 1270 && y > 160 && y < 700) continue;
       if (x > 90 && x < 520 && y > 560 && y < 700) continue;
-      if (x > 150 && x < 460 && y > 60) continue;
+      // HALF's face (left) and the guard's (right) in the photo.
+      if (x > 100 && x < 400 && y > 200 && y < 480) continue;
+      if (x > 330 && x < 590 && y > 60 && y < 560) continue;
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.sin(since * 3 + i * 1.7) * 1.2);
@@ -743,52 +746,9 @@ export function createRenderer(canvas) {
     // placard naming who made the arrest (or the van leaving without them).
     const fx = 304;
     const photo = { x: 24, y: 24, w: 560, h: 672 };
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(photo.x, photo.y, photo.w, photo.h);
-    ctx.fillStyle = '#4c5874';
-    ctx.fill();
-    ctx.clip();
-    // Height chart: ruled lines behind.
-    ctx.strokeStyle = 'rgba(10,16,32,0.5)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i < 17; i += 1) {
-      const y = photo.y + 30 + i * 40;
-      ctx.beginPath();
-      ctx.moveTo(photo.x, y);
-      ctx.lineTo(photo.x + (i % 2 ? 44 : photo.w), y);
-      ctx.stroke();
-    }
-    // The flash: a hard amber-white burst on the wall behind, falling off fast. It flares when the
-    // flash fires (every 2.4 s) — on the wall only, so HALF stays hard black and bone white.
+    // The torch flares every 2.4 s, as if the camera flash went off again.
     const pop = Math.max(0, 1 - (since % 2.4) / 0.35);
-    const g = ctx.createRadialGradient(fx + 50, 230, 10, fx + 30, 270, 520 + 120 * pop);
-    g.addColorStop(0, 'rgba(255,252,236,1)');
-    g.addColorStop(0.3, `rgba(255,214,140,${0.75 + 0.25 * pop})`);
-    g.addColorStop(0.7, `rgba(255,181,46,${0.25 + 0.3 * pop})`);
-    g.addColorStop(1, 'rgba(6,10,20,0.35)');
-    ctx.fillStyle = g;
-    ctx.fillRect(photo.x, photo.y, photo.w, photo.h);
-    // The floor of the booking room, the haul dumped round HALF's feet: bags and loose notes.
-    ctx.fillStyle = '#1a2236';
-    ctx.fillRect(photo.x, 600, photo.w, photo.h);
-    // HALF under the flash, hands up, the guard who took them looming behind, torch up.
-    drawArrest(ctx, fx, 352, 0.6, caught ? 0.3 : -0.6);
-    for (const [bx, by, rx, rot] of [[96, 640, 80, -0.2], [512, 646, 76, 0.24]]) holdall(ctx, bx, by, rx, rx * 0.5, rot, [0, -1], 3);
-    for (let i = 0; i < 9; i += 1) {
-      ctx.save();
-      ctx.translate(200 + ((i * 131) % 230), 600 + ((i * 47) % 70));
-      ctx.rotate(i * 1.3);
-      ctx.fillStyle = CASH;
-      ctx.fillRect(-17, -9, 34, 18);
-      ctx.fillStyle = '#f2fff6';
-      ctx.fillRect(-4, -9, 8, 18);
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(-17, -9, 34, 18);
-      ctx.restore();
-    }
-    ctx.restore();
+    drawCaughtPanel(ctx, photo, caught, pop);
     ctx.strokeStyle = INK;
     ctx.lineWidth = 12;
     ctx.strokeRect(photo.x, photo.y, photo.w, photo.h);
