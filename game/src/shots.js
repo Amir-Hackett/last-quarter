@@ -1,10 +1,10 @@
 // The screenshot scenes behind ?shot=title|play|end (with &seed=N). Each plays the real rules
 // forward from a fresh seeded run, steered by the autopilot, and stops at a moment chosen by what
 // happened in it, so the same seed always gives the same frame.
-import { EV_CAUGHT, createRun, secondsLeft, stepRun, wallsOf } from './stealth-run.js';
+import { EV_CAUGHT, createRun, rattleRadius, secondsLeft, stepRun, wallsOf } from './stealth-run.js';
 import { carefulMove, rusherMove } from './autopilot.js';
-import { VAN, WALLS, cameraFor } from './bank-floor.js';
-import { coneRange, conePolygon, wallBlocks } from './guard-cones.js';
+import { VAN, WALLS } from './bank-floor.js';
+import { coneRange, conePolygon, torchOf, wallBlocks } from './guard-cones.js';
 
 const DECIDE_EVERY = 6;
 
@@ -50,44 +50,44 @@ function conesTouch(a, b) {
   return false;
 }
 
-/** Is this frame the late, readable moment the play screenshot wants? */
+/**
+ * Is this frame the readable moment the play screenshot wants? HALF under a tall pile out on the
+ * hall floor the instant after a grab (its comic burst up), the vault open, ALARM or later, a beam
+ * about to catch them, the way to the van open; no flash, no one crowding.
+ */
 export function lateMoment(r) {
   const p = r.player;
-  // FULL RESPONSE, under 15 s left, a full bag, not yet spotted.
-  if (r.over || r.patrol < 1.85 || secondsLeft(r) > 15 || secondsLeft(r) < 5 || p.weight < 3 || p.suspicion > 0.3) return false;
-  // HALF on clear floor: no wall, counter or column within 50 px, so nothing dark stands behind
-  // the figure.
-  if (WALLS.some((w) => Math.hypot(Math.max(w.x - p.x, 0, p.x - (w.x + w.w)), Math.max(w.y - p.y, 0, p.y - (w.y + w.h))) < 50)) return false;
-  // Out on the hall floor, well clear of the dark loading bay, the shutter and the van.
-  if (p.y < 170 || p.y > 660 || p.x < 540 || p.x > 1000) return false;
-  // The camera now shows the whole floor, so every guard is in the picture: the moment must read
-  // with all of them. HALF near the middle of the frame, found first.
-  const cam = cameraFor(p, secondsLeft(r));
-  if (Math.abs(p.x - cam.cx) > cam.vw * 0.25 || Math.abs(p.y - cam.cy) > cam.vh * 0.3) return false;
+  if (r.over || r.flash > 0.02 || r.shake > 0.2 || r.patrol < 1.55 || secondsLeft(r) < 5 || p.suspicion > 0.3) return false;
+  // A tall pile on the back, and the vault open behind.
+  if (p.weight < 4.5 || !r.drill.open) return false;
+  // The burst of a grab, fresh: the newest money popup is a theft, up for 0.05 to 1.2 s.
+  const burst = r.popups.filter((pp) => pp.tone === 'gold' || pp.tone === 'risk' || pp.tone === 'bank').sort((a, b) => a.age - b.age)[0];
+  if (!burst || burst.tone === 'bank' || burst.age < 0.05 || burst.age > 1.2) return false;
+  // HALF on clear floor: no wall, counter or column within 40 px.
+  if (WALLS.some((w) => Math.hypot(Math.max(w.x - p.x, 0, p.x - (w.x + w.w)), Math.max(w.y - p.y, 0, p.y - (w.y + w.h))) < 40)) return false;
+  // Out on the hall floor, near the middle.
+  if (p.x < 400 || p.x > 1000 || p.y < 200 || p.y > 640) return false;
   const guards = r.guards.filter((w) => w.active && w.kind !== 'camera');
-  // Close enough to feel, never touching: no guard within 110 px of HALF, and the guards spread
-  // over the floor (at least 150 px apart), not one knot of bodies.
-  if (guards.some((w) => Math.hypot(w.x - p.x, w.y - p.y) < 110)) return false;
+  // Close enough to feel, never touching: no guard within 100 px of HALF, and the guards spread
+  // over the floor (at least 120 px apart), not one knot of bodies.
+  if (guards.some((w) => Math.hypot(w.x - p.x, w.y - p.y) < 100)) return false;
   for (let i = 0; i < guards.length; i += 1) {
-    for (let j = i + 1; j < guards.length; j += 1) if (Math.hypot(guards[i].x - guards[j].x, guards[i].y - guards[j].y) < 150) return false;
+    for (let j = i + 1; j < guards.length; j += 1) if (Math.hypot(guards[i].x - guards[j].x, guards[i].y - guards[j].y) < 120) return false;
   }
-  // A tall pile on the back.
-  if (p.weight < 4.5) return false;
   // Every cone separate, the ceiling camera's included: no two overlap, so each reads as its own threat.
   const walls = wallsOf(r);
-  const beams = r.guards.filter((w) => w.active).map((w) => conePolygon(w, coneRange(r.patrol, w.kind), walls, 18));
+  const beams = r.guards.filter((w) => w.active).map((w) => conePolygon(torchOf(w), coneRange(r.patrol, w.kind), walls, 18));
   // The way to the van plainly open: a straight line from HALF through the shutter gap, no wall on it.
   if (wallBlocks(p.x, p.y, VAN.x, VAN.y, walls)) return false;
+  let touching = 0;
   for (let i = 0; i < beams.length; i += 1) {
-    for (let j = i + 1; j < beams.length; j += 1) if (conesTouch(beams[i], beams[j])) return false;
+    for (let j = i + 1; j < beams.length; j += 1) if (conesTouch(beams[i], beams[j])) touching += 1;
   }
-  // One beam just missing HALF, another lying across the way to the van.
-  const across = (c) => { for (let k = 0; k <= 20; k += 1) if (inPolygon(c, p.x + ((VAN.x - p.x) * k) / 20, p.y + ((VAN.y - p.y) * k) / 20)) return true; return false; };
-  const missing = (c) => !inPolygon(c, p.x, p.y) && edgeDistance(c, p.x, p.y) < 90;
-  if (beams.some((c) => inPolygon(c, p.x, p.y))) return false;
-  if (!beams.some((a, i) => missing(a) && beams.some((b, j) => j !== i && across(b)))) return false;
-  // Little loot round HALF, so nothing competes with the figure: at most one piece within 200 px.
-  return r.loot.filter((l) => Math.hypot(l.x - p.x, l.y - p.y) < 200).length <= 1;
+  if (touching > 0) return false;
+  // One beam about to catch HALF: its edge within 30 to 80 px of the ring, not yet on it.
+  const reach = rattleRadius(p.weight);
+  if (beams.some((c) => inPolygon(c, p.x, p.y) || edgeDistance(c, p.x, p.y) < reach + 30)) return false;
+  return beams.some((c) => edgeDistance(c, p.x, p.y) < reach + 80);
 }
 
 /**
@@ -97,22 +97,20 @@ export function lateMoment(r) {
 export function stageShot(name, seed) {
   const run = createRun(seed);
   if (name === 'play') {
-    // The job's one clear moment, late: FULL RESPONSE with the patrol above x2, the whole floor in
-    // view as the player sees it, every guard apart with its own beam, one beam just missing HALF
-    // and another across the way to the van, HALF near the middle with a full bag and cash within
-    // reach. Found by replaying the seed and taking the first frame that has it all;
-    // the replay is deterministic, so the frame always is.
-    // The pilot works carefully for 40 s, then gets greedy: it stops watching the clock and stays
-    // out on the floor under the full response, banking only at six bags' weight.
+    // The job's one clear moment (lateMoment): found by replaying the seed and taking the middle
+    // frame of the first stretch that has it all; the replay is deterministic, so the frame always is.
+    // The pilot works carefully (banking at five bags' weight) for 40 s, then gets greedy: it stops
+    // watching the clock and stays out on the floor, banking only at six.
     const greedy = (r) => (r.time < 40 ? carefulMove(r, 5) : carefulMove(r, 6, 40, true));
     const probe = createRun(seed);
+    let first = -1;
     let pick = -1;
     let frames = 0;
-    // The last frame of the first stretch that qualifies: the patrol has climbed furthest by then.
     playUntil(probe, (r) => {
       frames += 1;
       if (lateMoment(r)) {
-        pick = frames;
+        if (first < 0) first = frames;
+        pick = Math.round((first + frames) / 2);
         return false;
       }
       return pick > 0;

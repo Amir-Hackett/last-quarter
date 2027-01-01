@@ -26,10 +26,6 @@ export function toggleMute() {
   return muted;
 }
 
-export function isMuted() {
-  return muted;
-}
-
 function tone(freq, start, dur, type = 'triangle', vol = 0.3, slide = 0) {
   if (!audio) return;
   const t = audio.currentTime + start;
